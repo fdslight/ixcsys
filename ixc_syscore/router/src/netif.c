@@ -128,7 +128,7 @@ static int __ixc_netif_create_for_veth_mode(const char *devname,int if_idx)
     if(0==ifindex){
         close(fd);
         STDERR("cannot get if index from net device %s\r\n",devname);
-        return;
+        return -1;
     }
 
     if (fd < 0) {
@@ -140,7 +140,7 @@ static int __ixc_netif_create_for_veth_mode(const char *devname,int if_idx)
     sll.sll_ifindex = ifindex;
     sll.sll_protocol = htons(ETH_P_ALL);
     
-    if (bind(sock, (struct sockaddr *)&sll, sizeof(sll)) < 0) {
+    if (bind(fd, (struct sockaddr *)&sll, sizeof(sll)) < 0) {
         STDERR("cannot bind socket from net device %s\r\n",devname);
         close(fd);
         return -1;
@@ -206,7 +206,7 @@ int ixc_netif_create(const char *devname,char res_devname[],int if_idx)
         tapdev_up(res_devname);
         tapdev_set_nonblocking(fd);
     }else{
-        fd=__ixc_netif_create_for_veth_mode(devname);
+        fd=__ixc_netif_create_for_veth_mode(devname,if_idx);
         if(fd<0){
             STDERR("ERROR:cannot create socket for veth %s\r\n",devname);
             ixc_router_exit();
