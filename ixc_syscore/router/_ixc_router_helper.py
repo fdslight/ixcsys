@@ -1242,14 +1242,22 @@ class helper(object):
             ''''''
         ''''''
 
+    def linux_veth_create(self, if_name: str):
+        cmds = [
+            "ip link add veth%shost type veth peer veth%sapp" % (if_name, if_name),
+            "ip link set veth%shost up" % if_name,
+            "ip link set veth%sapp up" % if_name,
+        ]
+        for cmd in cmds: subprocess.call(cmd, shell=True)
+
     def linux_veth_wan_create(self):
-        pass
+        self.linux_veth_create(self.__WAN_NAME)
 
     def linux_veth_lan_create(self):
-        pass
+        self.linux_veth_create(self.__LAN_NAME)
 
     def linux_veth_pass_create(self):
-        pass
+        self.linux_veth_create(self.__PASS_NAME)
 
     def start_lan(self):
         self.load_lan_configs()
