@@ -1,3 +1,7 @@
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+
 #include<stdio.h>
 #include<stdlib.h>
 #include<errno.h>
@@ -116,6 +120,7 @@ void ixc_netif_uninit(void)
     }
 
     netif_is_initialized=0;
+    netif_is_created=0;
 }
 
 static int __ixc_netif_create_for_veth_mode(const char *devname,int if_idx)
@@ -123,7 +128,7 @@ static int __ixc_netif_create_for_veth_mode(const char *devname,int if_idx)
     int fd = socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL));
     unsigned int ifindex = if_nametoindex(devname);
     struct sockaddr_ll sll = {0};
-    int flags;
+    int flags,bypass=1;
 
     if(0==ifindex){
         close(fd);
@@ -155,6 +160,12 @@ static int __ixc_netif_create_for_veth_mode(const char *devname,int if_idx)
     flags=fcntl(fd,F_SETFL,flags | O_NONBLOCK);
     if(flags<0){
         STDERR("cannot F_SETFL from net device %s\r\n",devname);
+        close(fd);
+        return -1;
+    }
+
+    if (setsockopt(fd, SOL_PACKET, PACKET_QDISC_BYPASS, &bypass, sizeof(bypass)) < 0) {
+        STDERR("ERROR:setsockopt PACKET_QDISC_BYPASS from net device %s\r\n",devname);
         close(fd);
         return -1;
     }
@@ -243,6 +254,8 @@ int ixc_netif_create(const char *devname,char res_devname[],int if_idx)
     netif->mtu_v6=1500;
     netif->rx_traffic=0;
     netif->tx_traffic=0;
+    // 默认是写入成功的
+    netif->write_flags=IXC_NETIF_WRITE_OK;
 
     netif->v6_prefix_preferred_lifetime=0xffffffff;
     netif->v6_prefix_valid_lifetime=0xffffffff;
@@ -427,22 +440,25 @@ static int __ixc_netif_veth_tx(struct ixc_netif *netif)
     struct ixc_mbuf *m,*mbufs[IXC_NETIF_WRITE_NUM];
     struct iovec iovecs[IXC_NETIF_WRITE_NUM];
     struct mmsghdr pkts[IXC_NETIF_WRITE_NUM];
-    int real_num=0,int sent_num=0;
+    int real_num=0,sent_num=0,rs=0;
 
     memset(pkts,0,sizeof(pkts));
     memset(mbufs,0,sizeof(NULL) * IXC_NETIF_WRITE_NUM);
 
     m=netif->sent_first;
 
-    for(int n=0;n<IXC_NETIF_WRITE_NUM;n++;n++){
+    for(int n=0;n<IXC_NETIF_WRITE_NUM;n++){
         if(NULL==m){
             //netif->sent_first=NULL;
             netif->sent_last=NULL;
             break;
         }
 
-        iovecs[n].iov_base=m->data->m->offset;
+        iovecs[n].iov_base=m->data+m->begin;
         iovecs[n].iov_len=m->end-m->begin;
+
+        pkts[n].msg_hdr.msg_iov=&iovecs[n];
+        pkts[n].msg_hdr.msg_iovlen=1;
 
         mbufs[n]=m;
 
@@ -451,36 +467,60 @@ static int __ixc_netif_veth_tx(struct ixc_netif *netif)
     }
     netif->sent_first=m;
 
-    sent_num=sendmmsg(netif->fd,pkts,real_num,0);
-    
-    // 没有全部发送完毕那么修改头部重新发送
-    if(sent_num<real_num){
-        netif->sent_first=mbufs[sent_num];
+    if(0==real_num) {
+        return IXC_NETIF_ST_NODATA;
     }
 
-    return 0;
-}
+    sent_num=sendmmsg(netif->fd,pkts,real_num,0);
 
-int ixc_netif_tx_data(struct ixc_netif *netif)
-{
-    struct ixc_mbuf *m;
-    struct ev *ev=ev_get(netif_ev_set,netif->fd);
-    ssize_t wsize;
-    int rs=0,flags=0;
-    unsigned long npkt_cnt=netif->tx_npkt_cnt;
+    // 回收发送成功的mbuf
+    for(int n=0;n<sent_num;n++){
+        m=mbufs[n];
+        ixc_mbuf_put(m);
+    }
 
-    if(!netif_is_initialized){
-        STDERR("please initialize netif\r\n");
+    // 没有全部发送完毕那么修改头部重新发送
+    if(sent_num < real_num && sent_num > 0){
+        // 重置起始位置
+        netif->sent_first=mbufs[sent_num];
+        // 考虑批量发送的固定值大于需要发送的数据包的情况
+        if(NULL==netif->sent_last) netif->sent_first=mbufs[real_num-1];
+
+        rs=IXC_NETIF_ST_HAVEDATA;
+    }
+
+    if(0==sent_num){
+        STDERR("sendmsg error from net device %s",netif->devname);
         return -1;
     }
 
+    if(sent_num<0){
+        if(EAGAIN!=sent_num){
+            return -1;
+        }
+        netif->sent_first=mbufs[0];
+        netif->write_flags=IXC_NETIF_WRITE_FAIL;
+        rs=IXC_NETIF_ST_HAVEDATA;
+    }
+    if(sent_num>0) netif->write_flags=IXC_NETIF_WRITE_OK;
+    if(sent_num==real_num) rs=IXC_NETIF_ST_NODATA;
+
+    return rs;
+}
+
+static int __ixc_netif_tap_tx(struct ixc_netif *netif)
+{
+    struct ixc_mbuf *m;
+    ssize_t wsize;
+    int rs=0,flags=0;
+
     while(1){
         m=netif->sent_first;
-        if(NULL==m) break;
-
-        flags=1;
+        if(NULL==m) {
+            rs=IXC_NETIF_ST_NODATA;
+            break;
+        };
         wsize=write(netif->fd,m->data+m->begin,m->end-m->begin);
-    
         //STDERR("%x:%x:%x:%x:%x:%x\r\n",m->src_hwaddr[0],m->src_hwaddr[1],m->src_hwaddr[2],m->src_hwaddr[3],m->src_hwaddr[4],m->src_hwaddr[5]);
 
         if(wsize<0){
@@ -493,6 +533,7 @@ int ixc_netif_tx_data(struct ixc_netif *netif)
             }
         }
 
+        flags=1;
         netif->tx_traffic+=wsize;
         netif->tx_npkt_cnt+=1;
 
@@ -504,18 +545,37 @@ int ixc_netif_tx_data(struct ixc_netif *netif)
 
         ixc_mbuf_put(m);
     }
+    if(!flags) netif->write_flags=IXC_NETIF_WRITE_FAIL;
 
+    return rs;
+}
+
+int ixc_netif_tx_data(struct ixc_netif *netif)
+{
+    
+    struct ev *ev=ev_get(netif_ev_set,netif->fd);
+    int rs=0;
+
+    if(!netif_is_initialized){
+        STDERR("please initialize netif\r\n");
+        return -1;
+    }
+
+    // 如果上次数据一个数据未发送,那么开始丢弃数据包
     if(IXC_NETIF_WRITE_FAIL==netif->write_flags){
         ixc_router_syslog("because of cannot send data,start drop packet");
         ixc_netif_clear_mbuf_for_sent(netif);
     }
 
-    // 包计数未增长,说明无法发送数据,注意丢包需要write_flags,这里以一次事件循环作为一个时间点判断
-    // 如果第二次事件循环仍旧未发送数据包,那么开始执行丢包
-    // 引入此功能的目的时因为有些网卡故障,导致无法发送数据包,系统不引入丢包会导致mbuf被使用完毕
-    // 这里需要考虑有网口可能没有任何数据包可发送,因此需要flags,表示尝试发送过数据包
-    if(netif->tx_npkt_cnt==npkt_cnt && flags){
-        netif->write_flags=IXC_NETIF_WRITE_FAIL;
+    if(!netif_is_veth_mode){
+        rs=__ixc_netif_tap_tx(netif);
+    }else{
+        rs=__ixc_netif_veth_tx(netif);
+    }
+
+    if(rs<0){
+        STDERR("ERROR:tx data ERROR from net device %s\r\n",netif->devname);
+        return -1;
     }
 
     // 加入到写入事件
@@ -620,8 +680,8 @@ static int __ixc_netif_tap_receive(struct ixc_netif *netif,struct ixc_mbuf **res
     for(int n=0;n<IXC_NETIF_READ_NUM;n++){
         m=ixc_mbuf_get();
         if(NULL==m){
-            // 这里内存不足只报错,不返回错误
             rs=0;
+            // 这里内存不足只报错,不返回错误
             STDERR("ERROR:cannot get mbuf\r\n");
             break;
         }

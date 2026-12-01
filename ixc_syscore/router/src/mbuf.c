@@ -17,16 +17,16 @@ static size_t ixc_mbuf_cur_mem_pool_num=0;
 /// 是否初始化
 static int ixc_mbuf_is_initialized=0;
 
-int ixc_mbuf_init(size_t pre_alloc_num)
+int ixc_mbuf_init(size_t init_alloc_num,size_t alloc_num)
 {
     struct ixc_mbuf *m=NULL;
     ixc_mbuf_is_initialized=1;
 
     // 首先分配部分mbuf,随后按需要增长,也可以减少内存占用
-    size_t need_alloc_num=pre_alloc_num/4;
+    size_t need_alloc_num=init_alloc_num;
 
-    if(pre_alloc_num>IXC_MBUF_MAX){
-        STDERR("cannot init mbuf,pre alloc num is %lu,but MAX IS %d",pre_alloc_num,IXC_MBUF_MAX);
+    if(alloc_num>IXC_MBUF_MAX){
+        STDERR("cannot init mbuf,alloc num is %lu,but MAX IS %d",alloc_num,IXC_MBUF_MAX);
         return -1;
     }
 
@@ -43,7 +43,7 @@ int ixc_mbuf_init(size_t pre_alloc_num)
     }
 
     ixc_mbuf_used_num=need_alloc_num;
-    ixc_mbuf_pre_alloc_num=pre_alloc_num;
+    ixc_mbuf_pre_alloc_num=alloc_num;
     ixc_mbuf_cur_mem_pool_num=need_alloc_num;
 
     return 0;

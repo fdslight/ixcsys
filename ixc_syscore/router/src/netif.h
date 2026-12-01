@@ -14,6 +14,12 @@
 // 直通接口
 #define IXC_NETIF_PASS 2
 
+// 状态,定义值必须大于等于0
+// 没有数据
+#define IXC_NETIF_ST_NODATA 0
+// 还有数据
+#define IXC_NETIF_ST_HAVEDATA 1
+
 struct ixc_netif{
     struct ixc_mbuf *sent_first;
     struct ixc_mbuf *sent_last;
@@ -47,8 +53,8 @@ struct ixc_netif{
     //
     int fd;
     // 写入标志
-#define IXC_NETIF_WRITE_FAIL 0
-#define IXC_NETIF_WRITE_OK 1
+#define IXC_NETIF_WRITE_FAIL -1
+#define IXC_NETIF_WRITE_OK 0
     int write_flags;
     // 是否设置了IPv4
     int isset_ip;

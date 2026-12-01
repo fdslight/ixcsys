@@ -1127,13 +1127,14 @@ class helper(object):
             time.sleep(10)
         if self.is_linux:
             cmds = [
-                "ip link set %s down" % self.__LAN_NAME,
-                "ip link set %s down" % self.__WAN_NAME,
                 "ip link set %s down" % self.__LAN_BR_NAME,
                 "ip link set %s down" % self.__WAN_BR_NAME,
                 "ip link del %s" % self.__LAN_BR_NAME,
                 "ip link del %s" % self.__WAN_BR_NAME,
             ]
+            x = ["ip link set %s down" % self.__LAN_NAME,
+                 "ip link set %s down" % self.__WAN_NAME, ]
+            if not self.linux_veth_is_supported(): cmds = x + cmds
         else:
             cmds = [
                 "ifconfig %s destroy" % self.__LAN_BR_NAME,
@@ -1147,6 +1148,10 @@ class helper(object):
             self.router.netif_delete(router.IXC_NETIF_LAN)
         if self.__if_wan_fd > 0:
             self.router.netif_delete(router.IXC_NETIF_WAN)
+
+        if self.linux_veth_is_supported():
+            cmds = ["ip link del veth%shost" % self.__WAN_NAME, "ip link del veth%shost" % self.__LAN_NAME]
+            for cmd in cmds: subprocess.call(cmd, shell=True)
 
         self.__if_lan_fd = -1
         self.__if_wan_fd = -1
@@ -1242,11 +1247,31 @@ class helper(object):
             ''''''
         ''''''
 
+    def linux_veth_is_supported(self):
+        """是否支持veth
+        """
+        rs = subprocess.run("uname -r | cut -d'-' -f1", capture_output=True, shell=True)
+        s = rs.stdout.decode()
+        _list = s.split(".")
+        try:
+            major = int(_list[0])
+            minor = int(_list[1])
+        except ValueError:
+            return False
+        except IndexError:
+            return False
+        # 至少3.10内核的系统,glibc肯定支持sendmmsg
+        if major >= 3 and minor >= 10: return True
+        return False
+
     def linux_veth_create(self, if_name: str):
         cmds = [
             "ip link add veth%shost type veth peer veth%sapp" % (if_name, if_name),
             "ip link set veth%shost up" % if_name,
             "ip link set veth%sapp up" % if_name,
+            # 关闭硬件offload
+            "ethtool -K veth%shost tx off rx off tso off gso off gro off lro off" % if_name,
+            "ethtool -K veth%sapp tx off rx off tso off gso off gro off lro off" % if_name,
         ]
         for cmd in cmds: subprocess.call(cmd, shell=True)
 
@@ -1269,7 +1294,13 @@ class helper(object):
         subprocess.call("echo 0 > /proc/sys/net/ipv6/conf/all/use_tempaddr", shell=True)
         subprocess.call("echo 0 > /proc/sys/net/ipv6/conf/default/use_tempaddr", shell=True)
 
-        self.__if_lan_fd, self.__LAN_NAME = self.__router.netif_create(self.__LAN_NAME, router.IXC_NETIF_LAN)
+        if self.linux_veth_is_supported():
+            self.linux_veth_create(self.__LAN_NAME)
+            ifname = "veth%sapp" % self.__LAN_NAME
+        else:
+            ifname = self.__LAN_NAME
+
+        self.__if_lan_fd, self.__LAN_NAME = self.__router.netif_create(ifname, router.IXC_NETIF_LAN)
 
         self.router.netif_set_hwaddr(router.IXC_NETIF_LAN, netutils.str_hwaddr_to_bytes(hwaddr))
 
@@ -1280,7 +1311,11 @@ class helper(object):
                 devname = devname.strip()
                 lan_ifs.append(devname)
 
-            self.linux_br_create(self.__LAN_BR_NAME, lan_ifs + [self.__LAN_NAME])
+            if self.linux_veth_is_supported():
+                ifname = "veth%shost" % self.__LAN_NAME
+            else:
+                ifname = self.__LAN_NAME
+            self.linux_br_create(self.__LAN_BR_NAME, lan_ifs + [ifname])
 
             for devname in lan_ifs:
                 subprocess.call("ip link set %s promisc on" % devname, shell=True)
@@ -1337,9 +1372,18 @@ class helper(object):
         ifname = configs["if_name"]
         if ifname not in osnet.get_if_net_devices(): return
 
-        self.__if_pass_fd, self.__PASS_NAME = self.__router.netif_create("ixcpass", router.IXC_NETIF_PASS)
+        if self.linux_veth_is_supported():
+            ifname2 = "veth%sapp" % ifname
+        else:
+            ifname2 = self.__PASS_NAME
+
+        self.__if_pass_fd, self.__PASS_NAME = self.__router.netif_create(ifname2, router.IXC_NETIF_PASS)
         if self.is_linux:
-            self.linux_br_create(self.__PASS_BR_NAME, [ifname, self.__PASS_NAME, ])
+            if self.linux_veth_is_supported():
+                ifname2 = "veth%shost" % ifname
+            else:
+                ifname2 = self.__PASS_NAME
+            self.linux_br_create(self.__PASS_BR_NAME, [ifname, ifname2, ])
             cmds = [
                 "ip link set %s promisc on" % ifname,
                 "ip link set %s promisc on" % self.__PASS_NAME,
@@ -1363,6 +1407,8 @@ class helper(object):
         else:
             subprocess.call("ifconfig %s destroy" % self.__PASS_BR_NAME, shell=True)
         self.__router.netif_delete(router.IXC_NETIF_PASS)
+        if self.linux_veth_is_supported():
+            subprocess.call("ip link del veth%shost" % self.__PASS_NAME, shell=True)
         self.__if_pass_fd = -1
 
     def hex2bytes(self, v: str, err_msg: str):
@@ -1394,11 +1440,21 @@ class helper(object):
         ipv4 = self.__wan_configs["ipv4"]
 
         self.__pppoe = pppoe.pppoe(self)
-        self.__if_wan_fd, self.__WAN_NAME = self.__router.netif_create(self.__WAN_NAME, router.IXC_NETIF_WAN)
+        if self.linux_veth_is_supported():
+            self.linux_veth_create(self.__WAN_NAME)
+            ifname = "veth%sapp" % self.__WAN_NAME
+        else:
+            ifname = self.__WAN_NAME
+
+        self.__if_wan_fd, self.__WAN_NAME = self.__router.netif_create(ifname, router.IXC_NETIF_WAN)
         self.router.netif_set_hwaddr(router.IXC_NETIF_WAN, netutils.str_hwaddr_to_bytes(wan_ifhwaddr))
 
         if self.is_linux:
-            self.linux_br_create(self.__WAN_BR_NAME, [wan_phy_ifname, self.__WAN_NAME, ])
+            if self.linux_veth_is_supported():
+                ifname = "veth%shost" % self.__WAN_NAME
+            else:
+                ifname = self.__WAN_NAME
+            self.linux_br_create(self.__WAN_BR_NAME, [wan_phy_ifname, ifname, ])
             cmds = [
                 "ip link set %s promisc on" % wan_phy_ifname,
                 "ip link set %s promisc on" % self.__WAN_NAME,
@@ -1637,6 +1693,8 @@ class helper(object):
     def start(self):
         self.stop_apport_for_coredump()
 
+        if self.linux_veth_is_supported():
+            self.__router.netif_veth_mode_enable(True)
         self.start_lan()
         self.start_wan()
 

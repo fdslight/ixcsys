@@ -1862,7 +1862,7 @@ static void ixc_start(int debug)
         exit(EXIT_SUCCESS);
     }
 
-    rs=ixc_mbuf_init(256);
+    rs=ixc_mbuf_init(128,512);
     if(rs<0){
         STDERR("cannot init mbuf\r\n");
         exit(EXIT_SUCCESS);

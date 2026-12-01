@@ -73,7 +73,11 @@ if(M->loop_trace > IXC_MBUF_LOOP_TRACE_MAX_NUM){\
 #define IXC_MBUF_LOOP_TRACE(M)
 #endif
 
-int ixc_mbuf_init(size_t pre_alloc_num);
+/// @brief 
+/// @param init_alloc_num 初始分配数量 
+/// @param alloc_num 常驻非配数量
+/// @return 
+int ixc_mbuf_init(size_t init_alloc_num,size_t alloc_num);
 void ixc_mbuf_uninit(void);
 
 struct ixc_mbuf *ixc_mbuf_get(void);
