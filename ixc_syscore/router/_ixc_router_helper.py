@@ -1240,6 +1240,16 @@ class helper(object):
                 prefix = int(prefix)
                 self.router.sec_net_add_dst(byte_hwaddr, byte_ipaddr, prefix, is_ipv6)
             ''''''
+        ''''''
+
+    def linux_veth_wan_create(self):
+        pass
+
+    def linux_veth_lan_create(self):
+        pass
+
+    def linux_veth_pass_create(self):
+        pass
 
     def start_lan(self):
         self.load_lan_configs()
