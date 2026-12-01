@@ -96,6 +96,8 @@ struct ixc_netif{
 int ixc_netif_init(struct ev_set *ev_set);
 void ixc_netif_uninit(void);
 
+/// 是否使用veth模式
+int ixc_netif_veth_mode_enable(int enable);
 int ixc_netif_create(const char *devname,char res_devname[],int if_idx);
 void ixc_netif_delete(int if_idx);
 int ixc_netif_set_ip(int if_idx,unsigned char *ipaddr,unsigned char prefix,int is_ipv6);

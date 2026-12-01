@@ -1,3 +1,4 @@
+#define _GNU_SOURCE
 #include<stdio.h>
 #include<stdlib.h>
 #include<errno.h>
@@ -5,6 +6,12 @@
 #include<fcntl.h>
 #include<unistd.h>
 #include<sys/time.h>
+
+#include <sys/socket.h>
+#include <net/if.h>
+#include <netinet/ether.h>
+#include <linux/if_packet.h>
+#include <arpa/inet.h>
 
 #include "netif.h"
 #include "router.h"
@@ -24,6 +31,8 @@
 static struct ixc_netif netif_objs[IXC_NETIF_MAX];
 static struct ev_set *netif_ev_set;
 static int netif_is_initialized=0;
+// 是否是veth模式
+static int netif_is_veth_mode=0;
 
 
 static int ixc_netif_readable_fn(struct ev *ev)
@@ -109,6 +118,57 @@ void ixc_netif_uninit(void)
     netif_is_initialized=0;
 }
 
+static int __ixc_netif_create_for_veth_mode(const char *devname,int if_idx)
+{
+    int fd = socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL));
+    unsigned int ifindex = if_nametoindex(devname);
+    struct sockaddr_ll sll = {0};
+    int flags;
+
+    if(0==ifindex){
+        close(fd);
+        STDERR("cannot get if index from net device %s\r\n",devname);
+        return;
+    }
+
+    if (fd < 0) {
+        STDERR("cannot create AF_PACKET from if_idx %d and net device %s\r\n",if_idx,devname);
+        return -1;
+    }
+
+    sll.sll_family = AF_PACKET;
+    sll.sll_ifindex = ifindex;
+    sll.sll_protocol = htons(ETH_P_ALL);
+    
+    if (bind(sock, (struct sockaddr *)&sll, sizeof(sll)) < 0) {
+        STDERR("cannot bind socket from net device %s\r\n",devname);
+        close(fd);
+        return -1;
+    }
+
+    flags=fcntl(fd,F_GETFL,0);
+    if(flags<0){
+        STDERR("cannot F_GETFL from net device %s\r\n",devname);
+        close(fd);
+        return -1;
+    }
+    flags=fcntl(fd,F_SETFL,flags | O_NONBLOCK);
+    if(flags<0){
+        STDERR("cannot F_SETFL from net device %s\r\n",devname);
+        close(fd);
+        return -1;
+    }
+
+    return fd;
+}
+
+int ixc_netif_veth_mode_enable(int enable)
+{
+    netif_is_veth_mode=enable;
+
+    return 0;
+}
+
 int ixc_netif_create(const char *devname,char res_devname[],int if_idx)
 {
     struct ixc_netif *netif=NULL;
@@ -135,17 +195,25 @@ int ixc_netif_create(const char *devname,char res_devname[],int if_idx)
     bzero(netif,sizeof(struct ixc_netif));
 
     strcpy(res_devname,devname);
-    fd=tapdev_create(res_devname);
 
-    if(fd<0){
-        STDERR("ERROR:cannot create tap device %s\r\n",res_devname);
-        ixc_router_exit();
-        return -1;
+    if(!netif_is_veth_mode){
+        fd=tapdev_create(res_devname);
+        if(fd<0){
+            STDERR("ERROR:cannot create tap device %s\r\n",res_devname);
+            ixc_router_exit();
+            return -1;
+        }
+        tapdev_up(res_devname);
+        tapdev_set_nonblocking(fd);
+    }else{
+        fd=__ixc_netif_create_for_veth_mode(devname);
+        if(fd<0){
+            STDERR("ERROR:cannot create socket for veth %s\r\n",devname);
+            ixc_router_exit();
+            return -1;
+        }
     }
 
-    tapdev_up(res_devname);
-
-    tapdev_set_nonblocking(fd);
     strcpy(netif->devname,res_devname);
 
     ev=ev_create(netif_ev_set,fd);
@@ -415,22 +483,99 @@ int ixc_netif_tx_data(struct ixc_netif *netif)
     return rs;
 }
 
-int ixc_netif_rx_data(struct ixc_netif *netif)
+static int __ixc_netif_veth_receive(struct ixc_netif *netif,struct ixc_mbuf **res)
 {
-    ssize_t rsize;
-    struct ixc_mbuf *m;
-    int rs=0;
-    
-    if(!netif_is_initialized){
-        STDERR("please initialize netif\r\n");
+    struct mmsghdr pkts[IXC_NETIF_READ_NUM];
+    struct iovec iovecs[IXC_NETIF_READ_NUM];
+    struct sockaddr_ll addrs[IXC_NETIF_READ_NUM];
+    struct ixc_mbuf *mbufs[IXC_NETIF_READ_NUM],*mbuf,*mbuf_head=NULL,*mbuf_tail=NULL;
+    int real_num=0,received_num;
+    unsigned int pkt_len;
+
+    memset(pkts,0,sizeof(pkts));
+
+    for(int n=0;n<IXC_NETIF_READ_NUM;n++){
+        mbuf=ixc_mbuf_get();
+
+        if(NULL==mbuf){
+            STDERR("ERROR:cannot get mbuf\r\n");
+            break;
+        }
+
+        iovecs[n].iov_base=mbuf->data+IXC_MBUF_BEGIN;
+        iovecs[n].iov_len=IXC_MBUF_END-IXC_MBUF_BEGIN;
+
+        pkts[n].msg_hdr.msg_iov=&iovecs[n];
+        pkts[n].msg_hdr.msg_iovlen=1;
+        pkts[n].msg_hdr.msg_name=&addrs[n];
+        pkts[n].msg_hdr.msg_namelen=sizeof(struct sockaddr_ll);
+
+        real_num+=1;
+    }
+
+    received_num=recvmmsg(netif->fd,pkts,real_num,0,NULL);
+
+    if(0==received_num){
+        STDERR("ERROR:cannot receive data from net device %s\r\n",netif->devname);
         return -1;
     }
+
+    if(received_num<0){
+        if(EAGAIN!=errno){
+            STDERR("ERROR:cannot receive data from net device %s\r\n",netif->devname);
+            return -1; 
+        }
+        // 如果没有数据包,这里设置为0,回收mbuf
+        received_num=0;
+    }
+
+    for(int n=0;n<received_num;n++){
+        mbuf=mbufs[n];
+        pkt_len=pkts[i].msg_len;
+        
+        mbuf->netif=netif;
+        mbuf->next=NULL;
+
+        netif->rx_traffic+=pkt_len;
+        netif->rx_npkt_cnt+=1;
+
+        mbuf->begin=IXC_MBUF_BEGIN;
+        mbuf->offset=mbuf->begin;
+        mbuf->tail=mbuf->offset+pkt_len;
+        mbuf->end=mbuf->tail;
+
+        if(NULL==mbuf_head){
+            mbuf_head=mbuf;
+            mbuf_tail=mbuf;
+        }else{
+            mbuf_tail->next=mbuf;
+            mbuf_tail=mbuf;
+        }        
+    }
+
+    *res=mbuf_head;
+
+    // 回收未填充数据的mbuf
+    for(int n=received_num,n<real_num,n++){
+        mbuf=mbufs[n];
+        ixc_mbuf_put(mbuf);
+    }
+
+    return 0;
+}
+
+static int __ixc_netif_tap_receive(struct ixc_netif *netif,struct ixc_mbuf **res)
+{
+    struct ixc_mbuf *m,*m_head=NULL,*m_tail=NULL;
+    ssize_t rsize;
+    int rs=0;
 
     for(int n=0;n<IXC_NETIF_READ_NUM;n++){
         m=ixc_mbuf_get();
         if(NULL==m){
-            rs=-1;
-            //STDERR("ERROR:cannot get mbuf\r\n");
+            // 这里内存不足只报错,不返回错误
+            rs=0;
+            STDERR("ERROR:cannot get mbuf\r\n");
             break;
         }
 
@@ -460,6 +605,43 @@ int ixc_netif_rx_data(struct ixc_netif *netif)
         m->tail=m->offset+rsize;
         m->end=m->tail;
 
+        if(NULL==m_head){
+            m_head=m;
+            m_tail=m;
+        }else{
+            m_tail->next=m;
+            m_tail=m;
+        }
+    }
+
+    *res=m_head;
+    return rs;
+}
+
+int ixc_netif_rx_data(struct ixc_netif *netif)
+{
+    struct ixc_mbuf *m,*m_res;
+    int rs=0;
+    
+    if(!netif_is_initialized){
+        STDERR("please initialize netif\r\n");
+        return -1;
+    }
+
+    if(netif_is_veth_mode){
+        rs=__ixc_netif_veth_receive(netif,&m_res);
+    }else{
+        rs=__ixc_netif_tap_receive(netif,&m_res);
+    }
+
+    // 此处处理错误
+    if(rs<0){
+        STDERR("ERROR:recevice data error from net device %s\r\n",netif->devname);
+        return -1;
+    }
+    for(;;){
+        m=m_res;
+        if(NULL==m) break;
         if(IXC_NETIF_LAN==netif->type){
             m->from=IXC_MBUF_FROM_LAN;
         }else if(IXC_NETIF_WAN==netif->type){
@@ -469,8 +651,8 @@ int ixc_netif_rx_data(struct ixc_netif *netif)
         }else{
             m->from=-1;
         }
-        
         ixc_ether_handle(m);
+        m_res=m->next;
     }
 
     ixc_netif_calc_speed(netif);
