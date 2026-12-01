@@ -531,7 +531,7 @@ static int __ixc_netif_veth_receive(struct ixc_netif *netif,struct ixc_mbuf **re
 
     for(int n=0;n<received_num;n++){
         mbuf=mbufs[n];
-        pkt_len=pkts[i].msg_len;
+        pkt_len=pkts[n].msg_len;
         
         mbuf->netif=netif;
         mbuf->next=NULL;
@@ -556,7 +556,7 @@ static int __ixc_netif_veth_receive(struct ixc_netif *netif,struct ixc_mbuf **re
     *res=mbuf_head;
 
     // 回收未填充数据的mbuf
-    for(int n=received_num,n<real_num,n++){
+    for(int n=received_num;n<real_num;n++){
         mbuf=mbufs[n];
         ixc_mbuf_put(mbuf);
     }
