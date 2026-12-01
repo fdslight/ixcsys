@@ -1,4 +1,3 @@
-#define _GNU_SOURCE
 #include<stdio.h>
 #include<stdlib.h>
 #include<errno.h>
@@ -509,6 +508,8 @@ static int __ixc_netif_veth_receive(struct ixc_netif *netif,struct ixc_mbuf **re
         pkts[n].msg_hdr.msg_iovlen=1;
         pkts[n].msg_hdr.msg_name=&addrs[n];
         pkts[n].msg_hdr.msg_namelen=sizeof(struct sockaddr_ll);
+
+        mbufs[n]=mbuf;
 
         real_num+=1;
     }
