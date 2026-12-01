@@ -6,6 +6,7 @@
 #include "../../../pywind/clib/ev/ev.h"
 
 #define IXC_NETIF_READ_NUM 64
+#define IXC_NETIF_WRITE_NUM 64
 #define IXC_NETIF_MAX 3
 
 #define IXC_NETIF_LAN 0

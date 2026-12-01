@@ -99,6 +99,19 @@ router_mbuf_alloc_info_get_for_debug(PyObject *self,PyObject *args)
 }
 
 static PyObject *
+router_netif_veth_mode_enable(PyObject *self,PyObject *args)
+{
+    int v;
+
+    if(!PyArg_ParseTuple(args,"p",&v)) return NULL;
+    v=ixc_netif_veth_mode_enable(v);
+    if(0!=v){
+        Py_RETURN_FALSE;
+    }
+    Py_RETURN_TRUE;
+}
+
+static PyObject *
 router_netif_create(PyObject *self,PyObject *args)
 {
     const char *name;
@@ -1257,6 +1270,7 @@ static PyMemberDef router_members[]={
 
 static PyMethodDef routerMethods[]={
     {"mbuf_alloc_info_get_for_debug",(PyCFunction)router_mbuf_alloc_info_get_for_debug,METH_NOARGS,"get mbuf info"},
+    {"netif_veth_mode_enable",(PyCFunction)router_netif_veth_mode_enable,METH_VARARGS,"enable disable veth mode"},
     {"netif_create",(PyCFunction)router_netif_create,METH_VARARGS,"create tap device"},
     {"netif_delete",(PyCFunction)router_netif_delete,METH_VARARGS,"delete tap device"},
     {"netif_get_ip",(PyCFunction)router_netif_get_ip,METH_VARARGS,"get netif ip address"},

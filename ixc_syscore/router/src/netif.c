@@ -30,9 +30,10 @@
 static struct ixc_netif netif_objs[IXC_NETIF_MAX];
 static struct ev_set *netif_ev_set;
 static int netif_is_initialized=0;
+// 接口是否已经被创建
+static int netif_is_created=0;
 // 是否是veth模式
 static int netif_is_veth_mode=0;
-
 
 static int ixc_netif_readable_fn(struct ev *ev)
 {
@@ -163,8 +164,12 @@ static int __ixc_netif_create_for_veth_mode(const char *devname,int if_idx)
 
 int ixc_netif_veth_mode_enable(int enable)
 {
+    // 开启之后禁止在运行中关闭
+    if(netif_is_created){
+        STDERR("ERROR:reject set veth mode,the network device has been created\r\n");
+        return -1;
+    }
     netif_is_veth_mode=enable;
-
     return 0;
 }
 
@@ -246,6 +251,7 @@ int ixc_netif_create(const char *devname,char res_devname[],int if_idx)
     bzero(netif->ip6addr,16);
 
     netif->sec_time=time(NULL);
+    netif_is_created=1;
 
     return fd;
 }
@@ -413,6 +419,46 @@ static void ixc_netif_clear_mbuf_for_sent(struct ixc_netif *netif)
     if(NULL==tmp) netif->sent_last=NULL;
 
     ixc_mbuf_put(m);
+}
+
+/// veth网卡发送数据
+static int __ixc_netif_veth_tx(struct ixc_netif *netif)
+{
+    struct ixc_mbuf *m,*mbufs[IXC_NETIF_WRITE_NUM];
+    struct iovec iovecs[IXC_NETIF_WRITE_NUM];
+    struct mmsghdr pkts[IXC_NETIF_WRITE_NUM];
+    int real_num=0,int sent_num=0;
+
+    memset(pkts,0,sizeof(pkts));
+    memset(mbufs,0,sizeof(NULL) * IXC_NETIF_WRITE_NUM);
+
+    m=netif->sent_first;
+
+    for(int n=0;n<IXC_NETIF_WRITE_NUM;n++;n++){
+        if(NULL==m){
+            //netif->sent_first=NULL;
+            netif->sent_last=NULL;
+            break;
+        }
+
+        iovecs[n].iov_base=m->data->m->offset;
+        iovecs[n].iov_len=m->end-m->begin;
+
+        mbufs[n]=m;
+
+        m=m->next;
+        real_num+=1;
+    }
+    netif->sent_first=m;
+
+    sent_num=sendmmsg(netif->fd,pkts,real_num,0);
+    
+    // 没有全部发送完毕那么修改头部重新发送
+    if(sent_num<real_num){
+        netif->sent_first=mbufs[sent_num];
+    }
+
+    return 0;
 }
 
 int ixc_netif_tx_data(struct ixc_netif *netif)
