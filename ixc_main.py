@@ -89,7 +89,7 @@ def force_stop_router():
 
     # 清除未删除的设备
     del_devices = [
-        "ixclan", "ixcwan", "ixclanbr", "ixcwanbr",
+        "ixclan", "ixcwan", "ixclanbr", "ixcwanbr", "vethixcwanhost", "vethixclanhost",
     ]
     for device in del_devices:
         rs = subprocess.run("ip addr | grep %s" % device, capture_output=True, shell=True)
@@ -253,8 +253,8 @@ class ixc_main_d(object):
             # ipaddr = info["ipaddr"]
             is_rescued = bool(int(info.get("is_rescued", 0)))
             if is_rescued: rescue_ifname = ifname
-            #if_ipaddr = self.get_if_ipaddr(ifname)
-            #if not if_ipaddr and not is_rescued: rescue_ifname = None
+            # if_ipaddr = self.get_if_ipaddr(ifname)
+            # if not if_ipaddr and not is_rescued: rescue_ifname = None
             # if not if_ipaddr and not is_rescued:
             #    subprocess.call("ip link set %s up" % ifname, shell=True)
             #    subprocess.call("ip addr add %s dev %s" % (ipaddr, ifname), shell=True)
