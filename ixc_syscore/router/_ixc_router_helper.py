@@ -1261,7 +1261,9 @@ class helper(object):
         except IndexError:
             return False
         # 至少3.10内核的系统,glibc肯定支持sendmmsg
-        if major >= 3 and minor >= 10: return True
+        if major >= 3:
+            if major == 3 and minor < 10: return False
+            return True
         return False
 
     def linux_veth_create(self, if_name: str):
@@ -1270,8 +1272,8 @@ class helper(object):
             "ip link set veth%shost up" % if_name,
             "ip link set veth%sapp up" % if_name,
             # 关闭硬件offload
-            "ethtool -K veth%shost tx off rx off tso off gso off gro off lro off" % if_name,
-            "ethtool -K veth%sapp tx off rx off tso off gso off gro off lro off" % if_name,
+            "ethtool -K veth%shost tx off rx off tso off gso off gro off lro off>/dev/null" % if_name,
+            "ethtool -K veth%sapp tx off rx off tso off gso off gro off lro off>/dev/null" % if_name,
         ]
         for cmd in cmds: subprocess.call(cmd, shell=True)
 
@@ -1300,7 +1302,8 @@ class helper(object):
         else:
             ifname = self.__LAN_NAME
 
-        self.__if_lan_fd, self.__LAN_NAME = self.__router.netif_create(ifname, router.IXC_NETIF_LAN)
+        self.__if_lan_fd, ifname = self.__router.netif_create(ifname, router.IXC_NETIF_LAN)
+        if not self.linux_veth_is_supported(): self.__LAN_NAME = ifname
 
         self.router.netif_set_hwaddr(router.IXC_NETIF_LAN, netutils.str_hwaddr_to_bytes(hwaddr))
 
@@ -1377,11 +1380,12 @@ class helper(object):
         else:
             ifname2 = self.__PASS_NAME
 
-        self.__if_pass_fd, self.__PASS_NAME = self.__router.netif_create(ifname2, router.IXC_NETIF_PASS)
+        self.__if_pass_fd, x = self.__router.netif_create(ifname2, router.IXC_NETIF_PASS)
         if self.is_linux:
             if self.linux_veth_is_supported():
                 ifname2 = "veth%shost" % ifname
             else:
+                self.__PASS_NAME = x
                 ifname2 = self.__PASS_NAME
             self.linux_br_create(self.__PASS_BR_NAME, [ifname, ifname2, ])
             cmds = [
@@ -1446,8 +1450,9 @@ class helper(object):
         else:
             ifname = self.__WAN_NAME
 
-        self.__if_wan_fd, self.__WAN_NAME = self.__router.netif_create(ifname, router.IXC_NETIF_WAN)
+        self.__if_wan_fd, ifname = self.__router.netif_create(ifname, router.IXC_NETIF_WAN)
         self.router.netif_set_hwaddr(router.IXC_NETIF_WAN, netutils.str_hwaddr_to_bytes(wan_ifhwaddr))
+        if not self.linux_veth_is_supported(): self.__WAN_NAME = ifname
 
         if self.is_linux:
             if self.linux_veth_is_supported():
@@ -1692,7 +1697,6 @@ class helper(object):
 
     def start(self):
         self.stop_apport_for_coredump()
-
         if self.linux_veth_is_supported():
             self.__router.netif_veth_mode_enable(True)
         self.start_lan()

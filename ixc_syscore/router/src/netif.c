@@ -232,8 +232,13 @@ int ixc_netif_create(const char *devname,char res_devname[],int if_idx)
     strcpy(netif->devname,res_devname);
 
     ev=ev_create(netif_ev_set,fd);
+
     if(NULL==ev){
-        tapdev_close(fd,res_devname);
+        if(!netif_is_veth_mode){
+            tapdev_close(fd,res_devname);
+        }else{
+            close(fd);
+        }
         STDERR("cannot ev for netif %s\r\n",res_devname);
         return -1;
     }
@@ -290,7 +295,11 @@ void ixc_netif_delete(int if_idx)
 
     ev_delete(netif_ev_set,ev_get(netif_ev_set,netif->fd));
 
-    tapdev_close(netif->fd,netif->devname);
+    if(!netif_is_veth_mode){
+        tapdev_close(netif->fd,netif->devname);
+    }else{
+        close(netif->fd);
+    }
 
     // 此处回收mbuf
     m=netif->sent_first;
@@ -763,8 +772,9 @@ int ixc_netif_rx_data(struct ixc_netif *netif)
         }else{
             m->from=-1;
         }
-        ixc_ether_handle(m);
+        // 注意这条语句要在ether_handle之前,因为进入协议处理之后可能会修改next指针导致内存错乱
         m_res=m->next;
+        ixc_ether_handle(m); 
     }
 
     ixc_netif_calc_speed(netif);
