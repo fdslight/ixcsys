@@ -1250,6 +1250,20 @@ class helper(object):
     def linux_veth_is_supported(self):
         """是否支持veth
         """
+        # 检查当前的运行模式
+        running_as_tap_mode = False
+        if_names = os.listdir("/sys/class/net")
+        internal_names = [
+            self.__LAN_NAME,
+            self.__WAN_NAME,
+            self.__PASS_NAME
+        ]
+        for ifname in if_names:
+            if ifname in internal_names:
+                running_as_tap_mode = True
+            ''''''
+        if running_as_tap_mode: return False
+
         rs = subprocess.run("uname -r | cut -d'-' -f1", capture_output=True, shell=True)
         s = rs.stdout.decode()
         _list = s.split(".")
@@ -1462,7 +1476,7 @@ class helper(object):
             self.linux_br_create(self.__WAN_BR_NAME, [wan_phy_ifname, ifname, ])
             cmds = [
                 "ip link set %s promisc on" % wan_phy_ifname,
-                "ip link set %s promisc on" % self.__WAN_NAME,
+                "ip link set %s promisc on" % ifname,
                 "ip link set %s up" % wan_phy_ifname,
                 "echo 1 > /proc/sys/net/ipv6/conf/%s/disable_ipv6" % self.__WAN_BR_NAME,
             ]

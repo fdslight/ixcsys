@@ -2,7 +2,6 @@
 
 import os
 
-
 def get_if_net_devices():
     """获取系统的网卡设备
     """
