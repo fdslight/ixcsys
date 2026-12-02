@@ -91,7 +91,7 @@ static void ixc_arp_handle_response(struct ixc_mbuf *mbuf,struct ixc_arp *arp)
     
     // 如果不存在那么添加到映射表
     if(NULL==r){
-        ixc_addr_map_add(netif,arp->src_ipaddr,arp->src_hwaddr,0,mbuf->no_vlan_tag);
+        ixc_addr_map_add(netif,arp->src_ipaddr,arp->src_hwaddr,0,mbuf->no_vlan_flag);
         ixc_mbuf_put(mbuf);
         return;
     }
@@ -139,7 +139,7 @@ int ixc_arp_send(struct ixc_netif *netif,unsigned char *dst_hwaddr,unsigned char
     m->tail=m->begin+sizeof(struct ixc_arp);
     m->end=m->tail;
     m->link_proto=0x806;
-    m->no_vlan_tag=no_vlan_flag;
+    m->no_vlan_flag=no_vlan_flag;
 
     memcpy(m->data+m->begin,&arp,sizeof(struct ixc_arp));
 

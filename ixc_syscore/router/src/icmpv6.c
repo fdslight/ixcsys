@@ -386,6 +386,7 @@ static void ixc_icmpv6_handle_ns(struct ixc_mbuf *m,struct netutil_ip6hdr *iphdr
     struct ixc_icmpv6_ns_header *ns_hdr=NULL;
     struct ixc_icmpv6_opt_link_addr *ns_opt,*na_opt;
     struct ixc_icmpv6_na_header *na_header;
+    struct ixc_addr_map_record *addr_map_rd;
 
     unsigned char *ptr,unspec_addr[]=IXC_IP6ADDR_UNSPEC;
 
@@ -431,8 +432,11 @@ static void ixc_icmpv6_handle_ns(struct ixc_mbuf *m,struct netutil_ip6hdr *iphdr
 
     // 开启了NAT66之后所有所有MAC地址都为WAN口的MAC地址
     if(ixc_nat66_is_enabled() && IXC_NETIF_WAN==netif->type){
-        flags=1;
-        ptr=ns_hdr->target_addr;
+        addr_map_rd=ixc_addr_map_get(ns_hdr->target_addr,1);
+        if(NULL!=addr_map_rd){
+            flags=1;
+            ptr=ns_hdr->target_addr;
+        }
     }
 
     if(!flags){
@@ -518,7 +522,7 @@ static void ixc_icmpv6_handle_na(struct ixc_mbuf *m,struct netutil_ip6hdr *iphdr
         return;
     }
 
-    rs=ixc_addr_map_add(netif,na_header->target_addr,opt->hwaddr,1,m->no_vlan_tag);
+    rs=ixc_addr_map_add(netif,na_header->target_addr,opt->hwaddr,1,m->no_vlan_flag);
     if(rs<0){
         ixc_mbuf_put(m);
         STDERR("cannot add address map for IPv6\r\n");

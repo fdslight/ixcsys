@@ -58,7 +58,7 @@ struct ixc_mbuf{
     unsigned char dst_hwaddr[6];
     unsigned char pad4[2];
     // 如果该值不为0,表示强制无vlan tag,否则系统自动是否增加
-    int no_vlan_tag;
+    int no_vlan_flag;
     char pad5[4];
 };
 

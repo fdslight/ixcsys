@@ -495,10 +495,11 @@ static int __ixc_netif_veth_tx(struct ixc_netif *netif)
     }
 
     if(sent_num<0){
+        // 回收没发送出去的mbuf
+        netif->sent_first=mbufs[0];
         if(EAGAIN!=sent_num){
             return -1;
         }
-        netif->sent_first=mbufs[0];
         netif->write_flags=IXC_NETIF_WRITE_FAIL;
         rs=IXC_NETIF_ST_HAVEDATA;
     }
@@ -554,23 +555,27 @@ int ixc_netif_tx_data(struct ixc_netif *netif)
 {
     
     struct ev *ev=ev_get(netif_ev_set,netif->fd);
-    int rs=0;
+    int rs=0,flags=0;
 
     if(!netif_is_initialized){
         STDERR("please initialize netif\r\n");
         return -1;
     }
 
-    // 如果上次数据一个数据未发送,那么开始丢弃数据包
     if(IXC_NETIF_WRITE_FAIL==netif->write_flags){
-        ixc_router_syslog("because of cannot send data,start drop packet");
-        ixc_netif_clear_mbuf_for_sent(netif);
+        flags=1;
     }
 
     if(!netif_is_veth_mode){
         rs=__ixc_netif_tap_tx(netif);
     }else{
         rs=__ixc_netif_veth_tx(netif);
+    }
+
+    // 如果上一次发送失败,这一次也发送失败,那么执行丢包操作
+    if(IXC_NETIF_WRITE_FAIL==netif->write_flags && flags){
+        ixc_router_syslog("because of cannot send data,start drop packet");
+        ixc_netif_clear_mbuf_for_sent(netif);
     }
 
     if(rs<0){
