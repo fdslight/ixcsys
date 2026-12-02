@@ -254,6 +254,8 @@ static void ixc_npfwd_tx_data(void)
         memcpy(&(sent_addr.sin_addr.s_addr),info->address,4);
         sent_addr.sin_port=info->port;
 
+        // 这里不使用sendmmsg,因为数据会先被尝试发送,基本不可能堆积多个数据包还未被发送
+        // 使用sendmmsg还需要增加封装的开销,同时也为了及时性不使用sendmmsg
         sent_size=sendto(npfwd.fileno,m->data+m->begin,m->end-m->begin,0,(struct sockaddr *)&sent_addr,tolen);
         if(sent_size<0){
             if(EAGAIN==errno){
