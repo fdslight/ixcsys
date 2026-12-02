@@ -252,8 +252,8 @@ static void ixc_addr_map_handle_for_ipv6(struct ixc_mbuf *m)
         r=ixc_addr_map_get(header->src_addr,1);
         if(NULL==r){
             ixc_addr_map_add(netif,header->src_addr,netif->hwaddr,1,m->no_vlan_flag);
+            r=ixc_addr_map_get(header->src_addr,1);
         }
-        r=ixc_addr_map_get(header->src_addr,1);
         if(NULL!=r){
             r->up_time=time(NULL);
         }
