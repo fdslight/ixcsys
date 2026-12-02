@@ -1,8 +1,11 @@
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+
 #include<arpa/inet.h>
 #include<unistd.h>
 #include<string.h>
 #include<errno.h>
-#include<sys/un.h>
 
 #include "npfwd.h"
 #include "router.h"
@@ -52,31 +55,79 @@ static void ixc_npfwd_send2if_for_pppoe(struct ixc_mbuf *m)
 static void ixc_npfwd_rx_data(int fd)
 {
     struct ixc_mbuf *m;
-    ssize_t recv_size;
+    unsigned int recv_size;
     struct sockaddr from;
     struct sockaddr_in *from_addr;
-    socklen_t fromlen;
     struct ixc_npfwd_header *header;
     struct ixc_npfwd_info *info;
     struct ixc_netif *netif;
 
-    for(int n=0;n<32;n++){
+    struct mmsghdr pkts[IXC_NPFWD_READ_NUM];
+    struct iovec iovecs[IXC_NPFWD_READ_NUM];
+    struct sockaddr addrs[IXC_NPFWD_READ_NUM];
+    struct ixc_mbuf *mbufs[IXC_NPFWD_READ_NUM];
+    int real_num=0,received_num;
+
+    memset(pkts,0,sizeof(pkts));
+
+    for(int n=0;n<IXC_NPFWD_READ_NUM;n++){
+        m=ixc_mbuf_get();
+
+        if(NULL==m){
+            STDERR("ERROR:cannot get mbuf\r\n");
+            break;
+        }
+
+        iovecs[n].iov_base=m->data+IXC_MBUF_BEGIN;
+        iovecs[n].iov_len=IXC_MBUF_END-IXC_MBUF_BEGIN;
+
+        pkts[n].msg_hdr.msg_iov=&iovecs[n];
+        pkts[n].msg_hdr.msg_iovlen=1;
+        pkts[n].msg_hdr.msg_name=&addrs[n];
+        pkts[n].msg_hdr.msg_namelen=sizeof(struct sockaddr);
+
+        mbufs[n]=m;
+
+        real_num+=1;
+    }
+    if(0==real_num) return;
+    
+    received_num=recvmmsg(fd,pkts,real_num,0,NULL);
+    if(0==received_num){
+        STDERR("ERROR:cannot receive data from npfwd\r\n");
+        return;
+    }
+
+    if(received_num<0){
+        if(EAGAIN!=errno){
+            STDERR("ERROR:cannot receive data from npfwd\r\n");
+            return; 
+        }
+        // 如果没有数据包,这里设置为0,回收mbuf
+        received_num=0;
+    }
+
+    for(int n=0;n<received_num;n++){
+        /*
         m=ixc_mbuf_get();
         if(NULL==m){
             STDERR("cannot get mbuf\r\n");
             break;
         }
 
-        recv_size=recvfrom(fd,m->data+IXC_MBUF_BEGIN,IXC_MBUF_DATA_MAX_SIZE-IXC_MBUF_BEGIN,0,&from,&fromlen);
+        recv_size=recvfrom(fd,m->data+IXC_MBUF_BEGIN,IXC_MBUF_END-IXC_MBUF_BEGIN,0,&from,&fromlen);
 
         if(recv_size<0){
             ixc_mbuf_put(m);
             break;
-        }
+        }*/
+
+        m=mbufs[n];
+        recv_size=pkts[n].msg_len;
 
         //DBG_FLAGS;
         // 检查是否满足最小长度要求
-        if(recv_size<(int)(sizeof(struct ixc_npfwd_header))){
+        if(sizeof(struct ixc_npfwd_header)>recv_size){
             ixc_mbuf_put(m);
             continue;
         }
@@ -155,6 +206,11 @@ static void ixc_npfwd_rx_data(int fd)
         }
     }
 
+    // 回收未填充数据的mbuf
+    for(int n=received_num;n<real_num;n++){
+        m=mbufs[n];
+        ixc_mbuf_put(m);
+    }
 }
 
 static void ixc_npfwd_tx_data(void)

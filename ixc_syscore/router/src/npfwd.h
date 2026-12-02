@@ -8,6 +8,7 @@
 #include "../../../pywind/clib/ev/ev.h"
 
 #define IXC_NPFWD_INFO_MAX 8
+#define IXC_NPFWD_READ_NUM 32
 
 struct ixc_npfwd_info{
     unsigned char key[16];

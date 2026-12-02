@@ -634,6 +634,8 @@ static int __ixc_netif_veth_receive(struct ixc_netif *netif,struct ixc_mbuf **re
         real_num+=1;
     }
 
+    if(0==real_num) return -1;
+
     received_num=recvmmsg(netif->fd,pkts,real_num,0,NULL);
 
     if(0==received_num){
