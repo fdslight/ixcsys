@@ -1380,6 +1380,7 @@ class helper(object):
             cmds = [
                 "ip link set %s promisc on" % ifname,
                 "ip link set %s promisc on" % ifname2,
+                "ip link set %s up" % ifname2,
                 "echo 1 > /proc/sys/net/ipv6/conf/%s/disable_ipv6" % self.__PASS_BR_NAME
             ]
             for cmd in cmds: subprocess.call(cmd, shell=True)
