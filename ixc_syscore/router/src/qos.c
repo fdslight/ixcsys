@@ -166,6 +166,11 @@ static void ixc_qos_add_for_ipv6(struct ixc_mbuf *m)
     }
 
     ixc_nat66_prefix_modify(m,1);
+    // 修改之后检查源地址和目的地址是否一样,如果一致丢弃数据包
+    if(!memcmp(header->src_addr,header->dst_addr,16)){
+        ixc_mbuf_put(m);
+        return;
+    }
 
     if(is_first){
         ixc_qos_send_to_next(m);
