@@ -772,6 +772,7 @@ int ixc_netif_rx_data(struct ixc_netif *netif)
         }
         // 注意这条语句要在ether_handle之前,因为进入协议处理之后可能会修改next指针导致内存错乱
         m_res=m->next;
+        // next重置为NULL,避免有些代码认为next不为空执行错误的逻辑,或者忘记初始化next认为默认NULL导致问题
         m->next=NULL;
         
         ixc_ether_handle(m); 

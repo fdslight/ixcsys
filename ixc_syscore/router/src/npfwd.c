@@ -409,6 +409,8 @@ int ixc_npfwd_send_raw(struct ixc_mbuf *m,unsigned char ipproto,unsigned char fl
         return -3;
     }
 
+    m->next=NULL;
+
     m->begin=m->begin-20;
     m->offset=m->begin;
 
