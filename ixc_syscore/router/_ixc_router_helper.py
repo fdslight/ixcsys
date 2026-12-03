@@ -971,6 +971,8 @@ class helper(object):
     __conf_dir = None
     __rpc_instance = None
 
+    __veth_mode = None
+
     def load_lan_configs(self):
         path = "%s/lan.ini" % self.__conf_dir
         self.__lan_configs = conf.ini_parse_from_file(path)
@@ -1250,35 +1252,7 @@ class helper(object):
     def linux_veth_is_supported(self):
         """是否支持veth
         """
-        # 检查当前的运行模式
-        running_as_tap_mode = False
-        if_names = os.listdir("/sys/class/net")
-        internal_names = [
-            self.__LAN_NAME,
-            self.__WAN_NAME,
-            self.__PASS_NAME
-        ]
-        for ifname in if_names:
-            if ifname in internal_names:
-                running_as_tap_mode = True
-            ''''''
-        if running_as_tap_mode: return False
-
-        rs = subprocess.run("uname -r | cut -d'-' -f1", capture_output=True, shell=True)
-        s = rs.stdout.decode()
-        _list = s.split(".")
-        try:
-            major = int(_list[0])
-            minor = int(_list[1])
-        except ValueError:
-            return False
-        except IndexError:
-            return False
-        # 至少3.10内核的系统,glibc肯定支持sendmmsg
-        if major >= 3:
-            if major == 3 and minor < 10: return False
-            return True
-        return False
+        return self.__veth_mode
 
     def linux_veth_create(self, if_name: str):
         cmds = [
@@ -1695,8 +1669,47 @@ class helper(object):
             s = r.stdout.decode()
             p = s.find("if_tap.ko")
             if p < 0: subprocess.call("kldload if_tap", shell=True)
-
+        self.veth_mode_auto_set()
         ''''''
+
+    def veth_mode_auto_set(self):
+        """veth运行模式自动设置
+        """
+        kernel_support = False
+        rs = subprocess.run("uname -r | cut -d'-' -f1", capture_output=True, shell=True)
+        s = rs.stdout.decode()
+        _list = s.split(".")
+        try:
+            major = int(_list[0])
+            minor = int(_list[1])
+        except ValueError:
+            pass
+        except IndexError:
+            pass
+        # 至少3.10内核的系统,glibc肯定支持sendmmsg
+        if major >= 3:
+            if major == 3 and minor >= 10:
+                kernel_support = True
+            if major > 3:
+                kernel_support = True
+            ''''''
+        # 内核不支持那么就直接不支持
+        if not kernel_support:
+            self.__veth_mode = False
+            return
+        sysroot = os.getenv("SYSROOT", "")
+        # 不存在SYSROOT环境便利并且内核支持那么开启
+        if sysroot == "":
+            use_veth = True
+        else:
+            # 如果存在标志文件no_veth_mode,那么不使用
+            path = "%s/no_veth_mode" % sysroot
+            if os.path.isfile(path):
+                use_veth = False
+            else:
+                use_veth = True
+            ''''''
+        self.__veth_mode = use_veth
 
     def stop_apport_for_coredump(self):
         """停用apport,此功能和coredump冲突
