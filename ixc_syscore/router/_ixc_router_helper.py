@@ -1364,15 +1364,14 @@ class helper(object):
         if ifname not in osnet.get_if_net_devices(): return
 
         if self.linux_veth_is_supported():
+            self.linux_veth_pass_create()
             ifname2 = "veth%sapp" % ifname
         else:
             ifname2 = self.__PASS_NAME
-
         self.__if_pass_fd, x = self.__router.netif_create(ifname2, router.IXC_NETIF_PASS)
         if self.is_linux:
             if self.linux_veth_is_supported():
-                self.linux_veth_pass_create()
-                ifname2 = "veth%shost" % ifname
+                ifname2 = "veth%shost" % self.__PASS_NAME
             else:
                 self.__PASS_NAME = x
                 ifname2 = self.__PASS_NAME
@@ -1404,6 +1403,7 @@ class helper(object):
         else:
             subprocess.call("ifconfig %s destroy" % self.__PASS_BR_NAME, shell=True)
         self.__router.netif_delete(router.IXC_NETIF_PASS)
+        # 先关闭netif相关socket再删除接口
         if self.linux_veth_is_supported():
             subprocess.call("ip link del veth%shost" % self.__PASS_NAME, shell=True)
         self.__if_pass_fd = -1
