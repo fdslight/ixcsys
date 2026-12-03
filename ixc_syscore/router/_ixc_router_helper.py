@@ -1365,7 +1365,7 @@ class helper(object):
 
         if self.linux_veth_is_supported():
             self.linux_veth_pass_create()
-            ifname2 = "veth%sapp" % ifname
+            ifname2 = "veth%sapp" % self.__PASS_NAME
         else:
             ifname2 = self.__PASS_NAME
         self.__if_pass_fd, x = self.__router.netif_create(ifname2, router.IXC_NETIF_PASS)
