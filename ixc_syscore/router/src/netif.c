@@ -610,6 +610,7 @@ static int __ixc_netif_veth_receive(struct ixc_netif *netif,struct ixc_mbuf **re
     struct ixc_mbuf *mbufs[IXC_NETIF_READ_NUM],*mbuf,*mbuf_head=NULL,*mbuf_tail=NULL;
     int real_num=0,received_num;
     unsigned int pkt_len;
+    int rs=0;
 
     memset(pkts,0,sizeof(pkts));
 
@@ -640,16 +641,16 @@ static int __ixc_netif_veth_receive(struct ixc_netif *netif,struct ixc_mbuf **re
 
     if(0==received_num){
         STDERR("ERROR:cannot receive data from net device %s\r\n",netif->devname);
-        return -1;
+        rs=-1;
     }
 
     if(received_num<0){
-        if(EAGAIN!=errno){
-            STDERR("ERROR:cannot receive data from net device %s\r\n",netif->devname);
-            return -1; 
-        }
         // 如果没有数据包,这里设置为0,回收mbuf
         received_num=0;
+        if(EAGAIN!=errno){
+            STDERR("ERROR:cannot receive data from net device %s\r\n",netif->devname);
+            rs=-1;
+        }
     }
 
     for(int n=0;n<received_num;n++){
@@ -684,7 +685,7 @@ static int __ixc_netif_veth_receive(struct ixc_netif *netif,struct ixc_mbuf **re
         ixc_mbuf_put(mbuf);
     }
 
-    return 0;
+    return rs;
 }
 
 static int __ixc_netif_tap_receive(struct ixc_netif *netif,struct ixc_mbuf **res)

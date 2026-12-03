@@ -95,16 +95,14 @@ static void ixc_npfwd_rx_data(int fd)
     received_num=recvmmsg(fd,pkts,real_num,0,NULL);
     if(0==received_num){
         STDERR("ERROR:cannot receive data from npfwd\r\n");
-        return;
     }
 
     if(received_num<0){
-        if(EAGAIN!=errno){
-            STDERR("ERROR:cannot receive data from npfwd\r\n");
-            return; 
-        }
         // 如果没有数据包,这里设置为0,回收mbuf
         received_num=0;
+        if(EAGAIN!=errno){
+            STDERR("ERROR:cannot receive data from npfwd\r\n");
+        }
     }
 
     for(int n=0;n<received_num;n++){

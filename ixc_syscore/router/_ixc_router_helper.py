@@ -1416,11 +1416,15 @@ class helper(object):
         if self.__if_pass_fd < 0: return
         if self.is_linux:
             cmds = [
-                "ip link set %s down" % self.__PASS_NAME,
                 "ip link set %s down" % self.__PASS_BR_NAME,
-                "ip link set %s nomaster" % self.__PASS_NAME,
                 "ip link del %s" % self.__PASS_BR_NAME,
             ]
+            if not self.linux_veth_is_supported():
+                x = [
+                    "ip link set %s down" % self.__PASS_NAME,
+                    "ip link set %s nomaster" % self.__PASS_NAME,
+                ]
+                cmds = x + cmds
             for cmd in cmds: subprocess.call(cmd, shell=True)
         else:
             subprocess.call("ifconfig %s destroy" % self.__PASS_BR_NAME, shell=True)
