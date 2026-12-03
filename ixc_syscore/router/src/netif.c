@@ -482,6 +482,7 @@ static int __ixc_netif_veth_tx(struct ixc_netif *netif)
         real_num+=1;
     }
     netif->sent_first=m;
+    // 这里需要考虑是否已经全部发送完毕,如果是,那么重置last指针
     if(NULL==netif->sent_first) netif->sent_last=NULL;
 
     if(0==real_num) {
