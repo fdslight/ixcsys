@@ -1371,6 +1371,7 @@ class helper(object):
         self.__if_pass_fd, x = self.__router.netif_create(ifname2, router.IXC_NETIF_PASS)
         if self.is_linux:
             if self.linux_veth_is_supported():
+                self.linux_veth_pass_create()
                 ifname2 = "veth%shost" % ifname
             else:
                 self.__PASS_NAME = x
@@ -1379,7 +1380,6 @@ class helper(object):
             cmds = [
                 "ip link set %s promisc on" % ifname,
                 "ip link set %s promisc on" % ifname2,
-                "ip link set %s up" % ifname2,
                 "echo 1 > /proc/sys/net/ipv6/conf/%s/disable_ipv6" % self.__PASS_BR_NAME
             ]
             for cmd in cmds: subprocess.call(cmd, shell=True)
