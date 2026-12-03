@@ -2,6 +2,7 @@
 
 import os
 
+
 def get_if_net_devices():
     """获取系统的网卡设备
     """
@@ -19,6 +20,8 @@ def get_if_net_devices():
         if if_name[0:3] == "tap": continue
         # 丢弃tun网卡
         if if_name[0:3] == "tun": continue
+        # 丢弃veth网卡
+        if if_name.find("veth"): continue
         results.append(if_name)
 
     return results
