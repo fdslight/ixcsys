@@ -415,6 +415,12 @@ int ixc_netif_send(struct ixc_mbuf *m)
 
     m->next=NULL;
 
+    // 超过规定发送缓冲区,那么执行丢包
+    if(netif->sent_buf_count >= IXC_NETIF_SENT_BUF_SIZE){
+        ixc_router_syslog("because of cannot send data,start drop packet");
+        ixc_netif_clear_mbuf_for_sent(netif);
+    }
+
     if(NULL==netif->sent_first){
         netif->sent_first=m;
     }else{
@@ -476,6 +482,7 @@ static int __ixc_netif_veth_tx(struct ixc_netif *netif)
         real_num+=1;
     }
     netif->sent_first=m;
+    if(NULL==netif->sent_first) netif->sent_last=NULL;
 
     if(0==real_num) {
         return IXC_NETIF_ST_NODATA;
@@ -495,7 +502,7 @@ static int __ixc_netif_veth_tx(struct ixc_netif *netif)
         // 重置起始位置
         netif->sent_first=mbufs[sent_num];
         // 考虑批量发送的固定值大于需要发送的数据包的情况
-        if(NULL==netif->sent_last) netif->sent_first=mbufs[real_num-1];
+        netif->sent_first=mbufs[real_num-1];
 
         rs=IXC_NETIF_ST_HAVEDATA;
     }
@@ -574,12 +581,6 @@ int ixc_netif_tx_data(struct ixc_netif *netif)
         rs=__ixc_netif_tap_tx(netif);
     }else{
         rs=__ixc_netif_veth_tx(netif);
-    }
-
-    // 超过规定发送缓冲区,那么执行丢包
-    if(netif->sent_buf_count > IXC_NETIF_SENT_BUF_SIZE){
-        ixc_router_syslog("because of cannot send data,start drop packet");
-        ixc_netif_clear_mbuf_for_sent(netif);
     }
 
     if(rs<0){
