@@ -398,6 +398,21 @@ int ixc_netif_set_hwaddr(int if_idx,unsigned char *hwaddr)
     return 0;
 }
 
+static void ixc_netif_clear_mbuf_for_sent(struct ixc_netif *netif)
+{
+    // 每次丢第一个数据包
+    struct ixc_mbuf *m=netif->sent_first,*tmp;
+    if(NULL==m) return;
+
+    tmp=m->next;
+    netif->sent_first=tmp;
+
+    if(NULL==tmp) netif->sent_last=NULL;
+    netif->sent_buf_count-=1;
+
+    ixc_mbuf_put(m);
+}
+
 int ixc_netif_send(struct ixc_mbuf *m)
 {
     struct ixc_netif *netif=m->netif;
@@ -433,21 +448,6 @@ int ixc_netif_send(struct ixc_mbuf *m)
     ixc_netif_tx_data(netif);
 
     return 0;
-}
-
-static void ixc_netif_clear_mbuf_for_sent(struct ixc_netif *netif)
-{
-    // 每次丢第一个数据包
-    struct ixc_mbuf *m=netif->sent_first,*tmp;
-    if(NULL==m) return;
-
-    tmp=m->next;
-    netif->sent_first=tmp;
-
-    if(NULL==tmp) netif->sent_last=NULL;
-    netif->sent_buf_count-=1;
-
-    ixc_mbuf_put(m);
 }
 
 /// veth网卡发送数据
