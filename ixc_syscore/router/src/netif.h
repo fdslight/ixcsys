@@ -7,6 +7,7 @@
 
 #define IXC_NETIF_READ_NUM 64
 #define IXC_NETIF_WRITE_NUM 64
+#define IXC_NETIF_SENT_BUF_SIZE 512
 #define IXC_NETIF_MAX 3
 
 #define IXC_NETIF_LAN 0
@@ -55,7 +56,7 @@ struct ixc_netif{
     // 写入标志
 #define IXC_NETIF_WRITE_FAIL -1
 #define IXC_NETIF_WRITE_OK 0
-    int write_flags;
+    unsigned int sent_buf_count;
     // 是否设置了IPv4
     int isset_ip;
     // 是否设置了IPv6

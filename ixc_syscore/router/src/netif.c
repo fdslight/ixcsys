@@ -259,8 +259,6 @@ int ixc_netif_create(const char *devname,char res_devname[],int if_idx)
     netif->mtu_v6=1500;
     netif->rx_traffic=0;
     netif->tx_traffic=0;
-    // 默认是写入成功的
-    netif->write_flags=IXC_NETIF_WRITE_OK;
 
     netif->v6_prefix_preferred_lifetime=0xffffffff;
     netif->v6_prefix_valid_lifetime=0xffffffff;
@@ -269,6 +267,7 @@ int ixc_netif_create(const char *devname,char res_devname[],int if_idx)
     bzero(netif->ip6addr,16);
 
     netif->sec_time=time(NULL);
+    netif->sent_buf_count=0;
     netif_is_created=1;
 
     return fd;
@@ -423,6 +422,7 @@ int ixc_netif_send(struct ixc_mbuf *m)
     }
 
     netif->sent_last=m;
+    netif->sent_buf_count+=1;
 
     ixc_netif_tx_data(netif);
 
@@ -439,6 +439,7 @@ static void ixc_netif_clear_mbuf_for_sent(struct ixc_netif *netif)
     netif->sent_first=tmp;
 
     if(NULL==tmp) netif->sent_last=NULL;
+    netif->sent_buf_count-=1;
 
     ixc_mbuf_put(m);
 }
@@ -484,6 +485,7 @@ static int __ixc_netif_veth_tx(struct ixc_netif *netif)
 
     // 回收发送成功的mbuf
     for(int n=0;n<sent_num;n++){
+        netif->sent_buf_count-=1;
         m=mbufs[n];
         ixc_mbuf_put(m);
     }
@@ -509,10 +511,9 @@ static int __ixc_netif_veth_tx(struct ixc_netif *netif)
         if(EAGAIN!=sent_num){
             return -1;
         }
-        netif->write_flags=IXC_NETIF_WRITE_FAIL;
         rs=IXC_NETIF_ST_HAVEDATA;
     }
-    if(sent_num>0) netif->write_flags=IXC_NETIF_WRITE_OK;
+
     if(sent_num==real_num) rs=IXC_NETIF_ST_NODATA;
 
     return rs;
@@ -522,7 +523,7 @@ static int __ixc_netif_tap_tx(struct ixc_netif *netif)
 {
     struct ixc_mbuf *m;
     ssize_t wsize;
-    int rs=0,flags=0;
+    int rs=0;
 
     while(1){
         m=netif->sent_first;
@@ -543,19 +544,17 @@ static int __ixc_netif_tap_tx(struct ixc_netif *netif)
             }
         }
 
-        flags=1;
         netif->tx_traffic+=wsize;
         netif->tx_npkt_cnt+=1;
 
         netif->sent_first=m->next;
-        netif->write_flags=IXC_NETIF_WRITE_OK;
+        netif->sent_buf_count-=1;
     
 
         if(NULL==netif->sent_first) netif->sent_last=NULL;
 
         ixc_mbuf_put(m);
     }
-    if(!flags) netif->write_flags=IXC_NETIF_WRITE_FAIL;
 
     return rs;
 }
@@ -564,15 +563,11 @@ int ixc_netif_tx_data(struct ixc_netif *netif)
 {
     
     struct ev *ev=ev_get(netif_ev_set,netif->fd);
-    int rs=0,flags=0;
+    int rs=0;
 
     if(!netif_is_initialized){
         STDERR("please initialize netif\r\n");
         return -1;
-    }
-
-    if(IXC_NETIF_WRITE_FAIL==netif->write_flags){
-        flags=1;
     }
 
     if(!netif_is_veth_mode){
@@ -581,8 +576,8 @@ int ixc_netif_tx_data(struct ixc_netif *netif)
         rs=__ixc_netif_veth_tx(netif);
     }
 
-    // 如果上一次发送失败,这一次也发送失败,那么执行丢包操作
-    if(IXC_NETIF_WRITE_FAIL==netif->write_flags && flags){
+    // 超过规定发送缓冲区,那么执行丢包
+    if(netif->sent_buf_count > IXC_NETIF_SENT_BUF_SIZE){
         ixc_router_syslog("because of cannot send data,start drop packet");
         ixc_netif_clear_mbuf_for_sent(netif);
     }
