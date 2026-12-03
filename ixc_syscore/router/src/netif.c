@@ -427,6 +427,7 @@ int ixc_netif_send(struct ixc_mbuf *m)
         STDERR("empty netif\r\n");
         return -1;
     }
+    if(NULL==m) return -1;
 
     m->next=NULL;
 
@@ -456,6 +457,8 @@ static int __ixc_netif_veth_tx(struct ixc_netif *netif)
     struct ixc_mbuf *m,*mbufs[IXC_NETIF_WRITE_NUM];
     struct iovec iovecs[IXC_NETIF_WRITE_NUM];
     struct mmsghdr pkts[IXC_NETIF_WRITE_NUM];
+    int pkts_size[IXC_NETIF_WRITE_NUM];
+    unsigned long long tot_size=0;
     int real_num=0,sent_num=0,rs=0;
 
     memset(pkts,0,sizeof(pkts));
@@ -472,18 +475,17 @@ static int __ixc_netif_veth_tx(struct ixc_netif *netif)
 
         iovecs[n].iov_base=m->data+m->begin;
         iovecs[n].iov_len=m->end-m->begin;
+        pkts_size[n]=m->end-m->begin;
 
         pkts[n].msg_hdr.msg_iov=&iovecs[n];
         pkts[n].msg_hdr.msg_iovlen=1;
-
+    
         mbufs[n]=m;
 
         m=m->next;
         real_num+=1;
     }
     netif->sent_first=m;
-    // 这里需要考虑是否已经全部发送完毕,如果是,那么重置last指针
-    if(NULL==netif->sent_first) netif->sent_last=NULL;
 
     if(0==real_num) {
         return IXC_NETIF_ST_NODATA;
@@ -495,6 +497,7 @@ static int __ixc_netif_veth_tx(struct ixc_netif *netif)
     for(int n=0;n<sent_num;n++){
         netif->sent_buf_count-=1;
         m=mbufs[n];
+        tot_size+=pkts_size[n];
         ixc_mbuf_put(m);
     }
 
@@ -516,11 +519,16 @@ static int __ixc_netif_veth_tx(struct ixc_netif *netif)
     if(sent_num<0){
         // 回收没发送出去的mbuf
         netif->sent_first=mbufs[0];
+        // 链表尾部可能为空,重新赋值
+        if(NULL==netif->sent_last) netif->sent_last=mbufs[real_num-1];
         if(EAGAIN!=sent_num){
             return -1;
         }
         rs=IXC_NETIF_ST_HAVEDATA;
+    }else{
+        netif->tx_npkt_cnt+=sent_num;
     }
+    netif->tx_traffic+=tot_size;
 
     if(sent_num==real_num) rs=IXC_NETIF_ST_NODATA;
 
