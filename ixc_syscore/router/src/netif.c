@@ -502,7 +502,7 @@ static int __ixc_netif_veth_tx(struct ixc_netif *netif)
         // 重置起始位置
         netif->sent_first=mbufs[sent_num];
         // 考虑批量发送的固定值大于需要发送的数据包的情况
-        netif->sent_first=mbufs[real_num-1];
+        if(NULL==netif->sent_last) netif->sent_first=mbufs[real_num-1];
 
         rs=IXC_NETIF_ST_HAVEDATA;
     }
