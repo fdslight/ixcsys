@@ -21,7 +21,7 @@ def get_if_net_devices():
         # 丢弃tun网卡
         if if_name[0:3] == "tun": continue
         # 丢弃veth网卡
-        if if_name.find("veth"): continue
+        if if_name.find("veth") >= 0: continue
         results.append(if_name)
 
     return results
