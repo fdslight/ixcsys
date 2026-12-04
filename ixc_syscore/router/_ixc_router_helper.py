@@ -1670,6 +1670,7 @@ class helper(object):
             s = r.stdout.decode()
             p = s.find("if_tap.ko")
             if p < 0: subprocess.call("kldload if_tap", shell=True)
+        # 初始化需要设置,运行期间不可设置,否则会出问题
         self.veth_mode_auto_set()
         ''''''
 
