@@ -1704,7 +1704,7 @@ class helper(object):
         if sysroot == "":
             use_veth = False
         else:
-            # 如果存在标志文件veth_mode,那么不使用
+            # 如果存在标志文件veth_mode,那么使用,不存在那么就不使用
             path = "%s/veth_mode" % sysroot
             if os.path.isfile(path):
                 use_veth = True
