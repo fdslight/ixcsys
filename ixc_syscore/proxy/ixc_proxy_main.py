@@ -217,7 +217,7 @@ class service(dispatcher.dispatcher):
                 break
             except:
                 try_count += 1
-                time.sleep(30)
+                time.sleep(60)
             ''''''
         ''''''
 
