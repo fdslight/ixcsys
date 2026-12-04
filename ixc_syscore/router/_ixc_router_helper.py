@@ -1699,16 +1699,16 @@ class helper(object):
             self.__veth_mode = False
             return
         sysroot = os.getenv("SYSROOT", "")
-        # 不存在SYSROOT环境便利并且内核支持那么开启
+        # 获取不到环境变量默认关闭
         if sysroot == "":
-            use_veth = True
+            use_veth = False
         else:
-            # 如果存在标志文件no_veth_mode,那么不使用
-            path = "%s/no_veth_mode" % sysroot
+            # 如果存在标志文件veth_mode,那么不使用
+            path = "%s/veth_mode" % sysroot
             if os.path.isfile(path):
-                use_veth = False
-            else:
                 use_veth = True
+            else:
+                use_veth = False
             ''''''
         self.__veth_mode = use_veth
 
