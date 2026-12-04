@@ -206,7 +206,20 @@ class service(dispatcher.dispatcher):
         self.__crypto_configs = crypto_configs
 
         self.set_forward()
-        self.__set_rules()
+        # 有时候规则过多会设置失败,遇到此种情况那么尝试多次
+        try_count = 0
+        while 1:
+            if try_count == 3:
+                logging.print_error("try set rules failed")
+                break
+            try:
+                self.__set_rules()
+                break
+            except:
+                try_count += 1
+                time.sleep(30)
+            ''''''
+        ''''''
 
     def set_domain_rule(self):
         fpath = "%s/proxy_domain.txt" % os.getenv("IXC_MYAPP_CONF_DIR")
