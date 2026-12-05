@@ -1396,7 +1396,9 @@ class helper(object):
         ifname = self.__WAN_NAME
 
         # netmap使用物理网口
-        if self.linux_wan_netmap_is_supported(): ifname = wan_phy_ifname
+        if self.linux_wan_netmap_is_supported():
+            logging.print_alert("WAN use netmap mode")
+            ifname = wan_phy_ifname
 
         self.__if_wan_fd, ifname = self.__router.netif_create(ifname, router.IXC_NETIF_WAN)
         self.router.netif_set_hwaddr(router.IXC_NETIF_WAN, netutils.str_hwaddr_to_bytes(wan_ifhwaddr))
