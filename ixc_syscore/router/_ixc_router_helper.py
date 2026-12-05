@@ -1407,21 +1407,24 @@ class helper(object):
 
         if not self.linux_wan_netmap_is_supported(): self.__WAN_NAME = ifname
 
-        if self.is_linux:
-            ifname = self.__WAN_NAME
-            # 不支持netmap的时候使用tap模式
-            if not self.linux_wan_netmap_is_supported():
-                self.linux_br_create(self.__WAN_BR_NAME, [wan_phy_ifname, ifname, ])
-                cmds = [
-                    "ip link set %s promisc on" % wan_phy_ifname,
-                    "ip link set %s promisc on" % ifname,
-                    "ip link set %s up" % wan_phy_ifname,
-                    "echo 1 > /proc/sys/net/ipv6/conf/%s/disable_ipv6" % self.__WAN_BR_NAME,
-                ]
-                for cmd in cmds: subprocess.call(cmd, shell=True)
-            ''''''
+        ifname = self.__WAN_NAME
+        # 不支持netmap的时候使用tap模式
+        if not self.linux_wan_netmap_is_supported():
+            self.linux_br_create(self.__WAN_BR_NAME, [wan_phy_ifname, ifname, ])
+            cmds = [
+                "ip link set %s promisc on" % wan_phy_ifname,
+                "ip link set %s promisc on" % ifname,
+                "ip link set %s up" % wan_phy_ifname,
+                "echo 1 > /proc/sys/net/ipv6/conf/%s/disable_ipv6" % self.__WAN_BR_NAME,
+            ]
         else:
-            pass
+            # netmap模式要修改網卡參數
+            cmds = [
+                "ip link set %s promisc on" % wan_phy_ifname,
+                "ethtool -K %s tx off rx off gso off tso off gro off lro off" % wan_phy_ifname,
+            ]
+            for cmd in cmds: subprocess.call(cmd, shell=True)
+        ''''''
 
         wan_pppoe = self.__wan_configs["pppoe"]
         wan_public = self.__wan_configs["public"]
