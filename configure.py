@@ -114,6 +114,9 @@ def main():
     if not os.path.isfile("/usr/sbin/in.tftpd"):
         print("ERROR:please install tftpd")
         return
+    if not os.path.isfile("/usr/sbin/ethtool"):
+        print("ERROR:please install ethtool")
+        return
 
     try:
         opts, args = getopt.getopt(sys.argv[2:], "", ["python3_include=", "python3_lib=", "cflags=", "with-netmap"])
