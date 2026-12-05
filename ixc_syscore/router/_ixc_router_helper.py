@@ -1399,6 +1399,8 @@ class helper(object):
         if self.linux_wan_netmap_is_supported():
             logging.print_alert("WAN use netmap mode")
             ifname = wan_phy_ifname
+        else:
+            logging.print_alert("WAN use tap mode")
 
         self.__if_wan_fd, ifname = self.__router.netif_create(ifname, router.IXC_NETIF_WAN)
         self.router.netif_set_hwaddr(router.IXC_NETIF_WAN, netutils.str_hwaddr_to_bytes(wan_ifhwaddr))
