@@ -1637,6 +1637,8 @@ class helper(object):
     def wan_netmap_mode_auto_set(self):
         """wan netmap运行模式自动设置
         """
+        # 默认关闭netmap
+        self.__wan_netmap_mode = False
         sysroot = os.getenv("SYSROOT", "")
         # 获取不到环境变量默认关闭
         if sysroot == "":
@@ -1654,7 +1656,14 @@ class helper(object):
         r = subprocess.run("uname -r", capture_output=True, shell=True)
         cur_kernel = r.stdout.decode()
         if cur_kernel != nm_kernel:
-            logging.print_alert("Linux kernel is changed,cannot use WAN netmap mode")
+            logging.print_error("Linux kernel is changed,cannot use WAN netmap mode")
+            self.__wan_netmap_mode = False
+            return
+        # 检查内核模块是否被加载
+        r = subprocess.run("modinfo netmap.ko", capture_output=True, shell=True)
+        s = r.stdout.decode()
+        if s.find("ERROR") >= 0:
+            logging.print_error("kernel module netmap.ko not found,cannot use WAN netmap mode")
             self.__wan_netmap_mode = False
             return
         self.__wan_netmap_mode = True
