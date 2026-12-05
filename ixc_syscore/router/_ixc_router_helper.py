@@ -1033,6 +1033,16 @@ class helper(object):
                 "old_src_ip": "0.0.0.0",
                 "new_src_ip": "0.0.0.0",
             }
+        else:
+            cfg = self.__router_configs["rewrite_for_pass"]
+            try:
+                v = int(cfg["enable"])
+            except ValueError:
+                v = 0
+            except KeyError:
+                v = 0
+            cfg["enable"] = v
+        return
 
     def load_port_map_configs(self):
         path = "%s/port_map.ini" % self.__conf_dir
