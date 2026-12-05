@@ -104,7 +104,7 @@ struct ixc_netif{
 int ixc_netif_init(struct ev_set *ev_set);
 void ixc_netif_uninit(void);
 
-/// 是否使用veth模式
+/// 是否使用netmap模式
 int ixc_netif_wan_netmap_mode_enable(int enable);
 int ixc_netif_create(const char *devname,char res_devname[],int if_idx);
 void ixc_netif_delete(int if_idx);
