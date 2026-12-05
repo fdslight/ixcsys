@@ -971,7 +971,7 @@ class helper(object):
     __conf_dir = None
     __rpc_instance = None
 
-    __veth_mode = None
+    __wan_netmap_mode = None
 
     def load_lan_configs(self):
         path = "%s/lan.ini" % self.__conf_dir
@@ -1129,14 +1129,16 @@ class helper(object):
             time.sleep(10)
         if self.is_linux:
             cmds = [
+                "ip link set %s down" % self.__LAN_NAME,
                 "ip link set %s down" % self.__LAN_BR_NAME,
-                "ip link set %s down" % self.__WAN_BR_NAME,
                 "ip link del %s" % self.__LAN_BR_NAME,
+            ]
+            x = [
+                "ip link set %s down" % self.__WAN_BR_NAME,
+                "ip link set %s down" % self.__WAN_NAME,
                 "ip link del %s" % self.__WAN_BR_NAME,
             ]
-            x = ["ip link set %s down" % self.__LAN_NAME,
-                 "ip link set %s down" % self.__WAN_NAME, ]
-            if not self.linux_veth_is_supported(): cmds = x + cmds
+            if not self.linux_wan_netmap_is_supported(): cmds = x + cmds
         else:
             cmds = [
                 "ifconfig %s destroy" % self.__LAN_BR_NAME,
@@ -1150,10 +1152,6 @@ class helper(object):
             self.router.netif_delete(router.IXC_NETIF_LAN)
         if self.__if_wan_fd > 0:
             self.router.netif_delete(router.IXC_NETIF_WAN)
-
-        if self.linux_veth_is_supported():
-            cmds = ["ip link del veth%shost" % self.__WAN_NAME, "ip link del veth%shost" % self.__LAN_NAME]
-            for cmd in cmds: subprocess.call(cmd, shell=True)
 
         self.__if_lan_fd = -1
         self.__if_wan_fd = -1
@@ -1249,30 +1247,10 @@ class helper(object):
             ''''''
         ''''''
 
-    def linux_veth_is_supported(self):
-        """是否支持veth
+    def linux_wan_netmap_is_supported(self):
+        """wan接口是否支持netmap
         """
-        return self.__veth_mode
-
-    def linux_veth_create(self, if_name: str):
-        cmds = [
-            "ip link add veth%shost type veth peer veth%sapp" % (if_name, if_name),
-            "ip link set veth%shost up" % if_name,
-            "ip link set veth%sapp up" % if_name,
-            # 关闭硬件offload
-            "ethtool -K veth%shost tx off rx off tso off gso off gro off lro off>/dev/null" % if_name,
-            "ethtool -K veth%sapp tx off rx off tso off gso off gro off lro off>/dev/null" % if_name,
-        ]
-        for cmd in cmds: subprocess.call(cmd, shell=True)
-
-    def linux_veth_wan_create(self):
-        self.linux_veth_create(self.__WAN_NAME)
-
-    def linux_veth_lan_create(self):
-        self.linux_veth_create(self.__LAN_NAME)
-
-    def linux_veth_pass_create(self):
-        self.linux_veth_create(self.__PASS_NAME)
+        return self.__wan_netmap_mode
 
     def start_lan(self):
         self.load_lan_configs()
@@ -1284,14 +1262,9 @@ class helper(object):
         subprocess.call("echo 0 > /proc/sys/net/ipv6/conf/all/use_tempaddr", shell=True)
         subprocess.call("echo 0 > /proc/sys/net/ipv6/conf/default/use_tempaddr", shell=True)
 
-        if self.linux_veth_is_supported():
-            self.linux_veth_create(self.__LAN_NAME)
-            ifname = "veth%sapp" % self.__LAN_NAME
-        else:
-            ifname = self.__LAN_NAME
-
+        ifname = self.__LAN_NAME
         self.__if_lan_fd, ifname = self.__router.netif_create(ifname, router.IXC_NETIF_LAN)
-        if not self.linux_veth_is_supported(): self.__LAN_NAME = ifname
+        self.__LAN_NAME = ifname
 
         self.router.netif_set_hwaddr(router.IXC_NETIF_LAN, netutils.str_hwaddr_to_bytes(hwaddr))
 
@@ -1302,10 +1275,7 @@ class helper(object):
                 devname = devname.strip()
                 lan_ifs.append(devname)
 
-            if self.linux_veth_is_supported():
-                ifname = "veth%shost" % self.__LAN_NAME
-            else:
-                ifname = self.__LAN_NAME
+            ifname = self.__LAN_NAME
             self.linux_br_create(self.__LAN_BR_NAME, lan_ifs + [ifname])
 
             for devname in lan_ifs:
@@ -1363,18 +1333,11 @@ class helper(object):
         ifname = configs["if_name"]
         if ifname not in osnet.get_if_net_devices(): return
 
-        if self.linux_veth_is_supported():
-            self.linux_veth_pass_create()
-            ifname2 = "veth%sapp" % self.__PASS_NAME
-        else:
-            ifname2 = self.__PASS_NAME
+        ifname2 = self.__PASS_NAME
         self.__if_pass_fd, x = self.__router.netif_create(ifname2, router.IXC_NETIF_PASS)
         if self.is_linux:
-            if self.linux_veth_is_supported():
-                ifname2 = "veth%shost" % self.__PASS_NAME
-            else:
-                self.__PASS_NAME = x
-                ifname2 = self.__PASS_NAME
+            self.__PASS_NAME = x
+            ifname2 = self.__PASS_NAME
             self.linux_br_create(self.__PASS_BR_NAME, [ifname, ifname2, ])
             cmds = [
                 "ip link set %s promisc on" % ifname,
@@ -1390,22 +1353,15 @@ class helper(object):
         if self.__if_pass_fd < 0: return
         if self.is_linux:
             cmds = [
+                "ip link set %s down" % self.__PASS_NAME,
+                "ip link set %s nomaster" % self.__PASS_NAME,
                 "ip link set %s down" % self.__PASS_BR_NAME,
                 "ip link del %s" % self.__PASS_BR_NAME,
             ]
-            if not self.linux_veth_is_supported():
-                x = [
-                    "ip link set %s down" % self.__PASS_NAME,
-                    "ip link set %s nomaster" % self.__PASS_NAME,
-                ]
-                cmds = x + cmds
             for cmd in cmds: subprocess.call(cmd, shell=True)
         else:
             subprocess.call("ifconfig %s destroy" % self.__PASS_BR_NAME, shell=True)
         self.__router.netif_delete(router.IXC_NETIF_PASS)
-        # 先关闭netif相关socket再删除接口
-        if self.linux_veth_is_supported():
-            subprocess.call("ip link del veth%shost" % self.__PASS_NAME, shell=True)
         self.__if_pass_fd = -1
 
     def hex2bytes(self, v: str, err_msg: str):
@@ -1437,29 +1393,29 @@ class helper(object):
         ipv4 = self.__wan_configs["ipv4"]
 
         self.__pppoe = pppoe.pppoe(self)
-        if self.linux_veth_is_supported():
-            self.linux_veth_create(self.__WAN_NAME)
-            ifname = "veth%sapp" % self.__WAN_NAME
-        else:
-            ifname = self.__WAN_NAME
+        ifname = self.__WAN_NAME
+
+        # netmap使用物理网口
+        if self.linux_wan_netmap_is_supported(): ifname = wan_phy_ifname
 
         self.__if_wan_fd, ifname = self.__router.netif_create(ifname, router.IXC_NETIF_WAN)
         self.router.netif_set_hwaddr(router.IXC_NETIF_WAN, netutils.str_hwaddr_to_bytes(wan_ifhwaddr))
-        if not self.linux_veth_is_supported(): self.__WAN_NAME = ifname
+
+        if not self.linux_wan_netmap_is_supported(): self.__WAN_NAME = ifname
 
         if self.is_linux:
-            if self.linux_veth_is_supported():
-                ifname = "veth%shost" % self.__WAN_NAME
-            else:
-                ifname = self.__WAN_NAME
-            self.linux_br_create(self.__WAN_BR_NAME, [wan_phy_ifname, ifname, ])
-            cmds = [
-                "ip link set %s promisc on" % wan_phy_ifname,
-                "ip link set %s promisc on" % ifname,
-                "ip link set %s up" % wan_phy_ifname,
-                "echo 1 > /proc/sys/net/ipv6/conf/%s/disable_ipv6" % self.__WAN_BR_NAME,
-            ]
-            for cmd in cmds: subprocess.call(cmd, shell=True)
+            ifname = self.__WAN_NAME
+            # 不支持netmap的时候使用tap模式
+            if not self.linux_wan_netmap_is_supported():
+                self.linux_br_create(self.__WAN_BR_NAME, [wan_phy_ifname, ifname, ])
+                cmds = [
+                    "ip link set %s promisc on" % wan_phy_ifname,
+                    "ip link set %s promisc on" % ifname,
+                    "ip link set %s up" % wan_phy_ifname,
+                    "echo 1 > /proc/sys/net/ipv6/conf/%s/disable_ipv6" % self.__WAN_BR_NAME,
+                ]
+                for cmd in cmds: subprocess.call(cmd, shell=True)
+            ''''''
         else:
             pass
 
@@ -1671,47 +1627,33 @@ class helper(object):
             p = s.find("if_tap.ko")
             if p < 0: subprocess.call("kldload if_tap", shell=True)
         # 初始化需要设置,运行期间不可设置,否则会出问题
-        self.veth_mode_auto_set()
+        self.wan_netmap_mode_auto_set()
         ''''''
 
-    def veth_mode_auto_set(self):
-        """veth运行模式自动设置
+    def wan_netmap_mode_auto_set(self):
+        """wan netmap运行模式自动设置
         """
-        kernel_support = False
-        rs = subprocess.run("uname -r | cut -d'-' -f1", capture_output=True, shell=True)
-        s = rs.stdout.decode()
-        _list = s.split(".")
-        try:
-            major = int(_list[0])
-            minor = int(_list[1])
-        except ValueError:
-            pass
-        except IndexError:
-            pass
-        # 至少3.10内核的系统,glibc肯定支持sendmmsg
-        if major >= 3:
-            if major == 3 and minor >= 10:
-                kernel_support = True
-            if major > 3:
-                kernel_support = True
-            ''''''
-        # 内核不支持那么就直接不支持
-        if not kernel_support:
-            self.__veth_mode = False
-            return
         sysroot = os.getenv("SYSROOT", "")
         # 获取不到环境变量默认关闭
         if sysroot == "":
-            use_veth = False
-        else:
-            # 如果存在标志文件veth_mode,那么使用,不存在那么就不使用
-            path = "%s/veth_mode" % sysroot
-            if os.path.isfile(path):
-                use_veth = True
-            else:
-                use_veth = False
-            ''''''
-        self.__veth_mode = use_veth
+            self.__wan_netmap_mode = False
+            return
+            # 如果存在标志文件vet,那么使用,不存在那么就不使用
+        path = "%s/wan_netmap_mode" % sysroot
+        if not os.path.isfile(path):
+            self.__wan_netmap_mode = False
+            return
+        # 获取内核版本并且与当前版本比对查看是否一致
+        with open(path, "r") as f:
+            nm_kernel = f.read()
+        f.close()
+        r = subprocess.run("uname -r", capture_output=True, shell=True)
+        cur_kernel = r.stdout.decode()
+        if cur_kernel != nm_kernel:
+            logging.print_alert("Linux kernel is changed,cannot use WAN netmap mode")
+            self.__wan_netmap_mode = False
+            return
+        self.__wan_netmap_mode = True
 
     def stop_apport_for_coredump(self):
         """停用apport,此功能和coredump冲突
@@ -1730,8 +1672,8 @@ class helper(object):
 
     def start(self):
         self.stop_apport_for_coredump()
-        if self.linux_veth_is_supported():
-            self.__router.netif_veth_mode_enable(True)
+        if self.linux_wan_netmap_is_supported():
+            self.__router.netif_wan_netmap_mode_enable(True)
         self.start_lan()
         self.start_wan()
 
