@@ -66,4 +66,5 @@ netmap is not the part of Linux kernel,though FreeBSD support netmap,but FreeBSD
 
 # use linux netmap
 
-WAN netmap is supported,you need install netmap from source,and use ixc_netmap_cfg.py configure it 
+WAN netmap is supported,you need install netmap from source,and use ixc_cfg.py configure it  
+Note:for kernel is changed,you should re-build netmap and run ixc_cfg.py re-enable it.
