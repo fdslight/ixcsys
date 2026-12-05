@@ -1421,7 +1421,7 @@ class helper(object):
             # netmap模式要修改網卡參數
             cmds = [
                 "ip link set %s promisc on" % wan_phy_ifname,
-                "ethtool -K %s tx off rx off gso off tso off gro off lro off" % wan_phy_ifname,
+                "ethtool -K %s tx off rx off gso off tso off gro off lro off > /dev/null" % wan_phy_ifname,
             ]
             for cmd in cmds: subprocess.call(cmd, shell=True)
         ''''''
