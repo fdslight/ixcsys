@@ -1423,7 +1423,7 @@ class helper(object):
                 "ip link set %s promisc on" % wan_phy_ifname,
                 "ethtool -K %s tx off rx off gso off tso off gro off lro off > /dev/null" % wan_phy_ifname,
             ]
-            for cmd in cmds: subprocess.call(cmd, shell=True)
+        for cmd in cmds: subprocess.call(cmd, shell=True)
         ''''''
 
         wan_pppoe = self.__wan_configs["pppoe"]
