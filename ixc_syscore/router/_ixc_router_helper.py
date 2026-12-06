@@ -1652,7 +1652,7 @@ class helper(object):
         """
         # 默认关闭netmap
         self.__wan_netmap_mode = False
-        sysroot = os.getenv("SYSROOT", "")
+        sysroot = os.getenv("IXC_SYSROOT", "")
         # 获取不到环境变量默认关闭
         if sysroot == "":
             self.__wan_netmap_mode = False
