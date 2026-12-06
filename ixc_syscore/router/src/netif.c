@@ -561,15 +561,22 @@ static int __ixc_netif_wan_netmap_receive(struct ixc_netif *netif,struct ixc_mbu
             break;
         }
         buf = nm_nextpkt(netif_wan_nm_desc, &h);
-        if(NULL==buf) break;
+        if(NULL==buf){
+            ixc_mbuf_put(m);
+            break;
+        }
 
         netif->rx_traffic+=h.len;
         netif->rx_npkt_cnt+=1;
-
+        
+        m->netif=netif;
         m->begin=IXC_MBUF_BEGIN;
         m->offset=m->begin;
         m->tail=m->offset+h.len;
         m->end=m->tail;
+        m->next=NULL;
+
+        memcpy(m->data+m->begin,buf,h.len);
 
         if(NULL==m_head){
             m_head=m;
