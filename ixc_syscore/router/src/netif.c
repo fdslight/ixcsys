@@ -833,9 +833,11 @@ int ixc_netif_wan_sendable(void)
 
 void ixc_netif_wan_force_tx_for_netmap(void)
 {
-    if(!netif_wan_netmap_mode) return;
+    struct ixc_netif *netif=&netif_objs[IXC_NETIF_WAN];
     
-    ixc_netif_tx_data();
+    if(!netif_wan_netmap_mode) return;
+
+    ixc_netif_tx_data(netif);
 }
 
 int ixc_netif_mtu_set(int if_type,unsigned short v,int is_ipv6)
