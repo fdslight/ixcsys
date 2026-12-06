@@ -1657,7 +1657,7 @@ class helper(object):
         if sysroot == "":
             self.__wan_netmap_mode = False
             return
-            # 如果存在标志文件vet,那么使用,不存在那么就不使用
+            # 如果存在标志文件,那么使用,不存在那么就不使用
         path = "%s/wan_netmap_mode" % sysroot
         if not os.path.isfile(path):
             self.__wan_netmap_mode = False
@@ -1673,9 +1673,12 @@ class helper(object):
             self.__wan_netmap_mode = False
             return
         # 检查内核模块是否被加载
-        r = subprocess.run("modinfo netmap.ko", capture_output=True, shell=True)
+        r = subprocess.run("lsmod | grep netmap", capture_output=True, shell=True)
         s = r.stdout.decode()
-        if s.find("ERROR") >= 0:
+        s = s.replace("\n", "")
+        s = s.replace("\r", "")
+        s = s.strip()
+        if not s:
             logging.print_error("kernel module netmap.ko not found,cannot use WAN netmap mode")
             self.__wan_netmap_mode = False
             return
