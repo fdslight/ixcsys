@@ -140,6 +140,8 @@ int ixc_netif_wan6_iface_id_set(unsigned char *subnet);
 
 /// WAN是否可以发送数据
 int ixc_netif_wan_sendable(void);
+/// 强制发送数据,只针对netmap模式
+void ixc_netif_wan_force_tx_for_netmap(void);
 
 /// 设置MTU的值
 int ixc_netif_mtu_set(int if_type,unsigned short v,int is_ipv6);

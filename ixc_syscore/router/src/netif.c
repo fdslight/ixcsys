@@ -818,12 +818,24 @@ int ixc_netif_wan_sendable(void)
 {
     struct ixc_netif *netif=&netif_objs[IXC_NETIF_WAN];
 
-    // 首先尝试清空数据
-    ixc_netif_tx_data(netif);
+     // 首先尝试清空数据
+    // netmap模式积累一定缓冲区之后再发送
+    if(netif_wan_netmap_mode){
+        if(netif->sent_buf_count>=64) ixc_netif_tx_data(netif);
+    }else{
+        ixc_netif_tx_data(netif);
+    }
 
     if(NULL==netif->sent_first) return 1;
 
     return 0;
+}
+
+void ixc_netif_wan_force_tx_for_netmap(void)
+{
+    if(!netif_wan_netmap_mode) return;
+    
+    ixc_netif_tx_data();
 }
 
 int ixc_netif_mtu_set(int if_type,unsigned short v,int is_ipv6)

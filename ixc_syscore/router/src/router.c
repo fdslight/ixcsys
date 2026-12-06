@@ -1781,6 +1781,9 @@ static void ixc_myloop(void)
     if(ixc_qos_have_data()){
         ixc_ev_set.wait_timeout=0;
     }else{
+        // wan由于未netmap可能会积累到一定数据包再发送减少syscall,如果需要IO等待,那么这里就强制冲刷数据
+        // 避免数据包滞留
+        ixc_netif_wan_force_tx_for_netmap();
         ixc_ev_set.wait_timeout=IXC_IO_WAIT_TIMEOUT;
     }
    
