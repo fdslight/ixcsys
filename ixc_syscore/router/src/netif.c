@@ -428,7 +428,14 @@ int ixc_netif_send(struct ixc_mbuf *m)
     netif->sent_last=m;
     netif->sent_buf_count+=1;
 
-    ixc_netif_tx_data(netif);
+    // WAN的NETMAP模式不及时发包,堆积到一定数据量之后再发送数据包
+    if(IXC_NETIF_WAN==netif->type && netif_wan_netmap_mode){
+        if(netif->sent_buf_count>=IXC_NETIF_WRITE_NUM){
+            ixc_netif_tx_data(netif);
+        }
+    }else{
+        ixc_netif_tx_data(netif);
+    }
 
     return 0;
 }
@@ -538,7 +545,16 @@ int ixc_netif_tx_data(struct ixc_netif *netif)
     }
 
     // 加入到写入事件
-    if(rs>=0 && NULL!=netif->sent_first) ev_modify(netif_ev_set,ev,EV_WRITABLE,EV_CTL_ADD);
+    if(rs>=0 && NULL!=netif->sent_first) {
+        // NETMAP模式特殊处理
+        if(IXC_NETIF_WAN==netif->type && netif_wan_netmap_mode){
+            if(netif->sent_buf_count>=IXC_NETIF_WRITE_NUM){
+                ev_modify(netif_ev_set,ev,EV_WRITABLE,EV_CTL_ADD);
+            }
+        }else{
+            ev_modify(netif_ev_set,ev,EV_WRITABLE,EV_CTL_ADD);
+        }
+    }
     // 如果没有数据可写那么删除写事件
     if(NULL==netif->sent_first) ev_modify(netif_ev_set,ev,EV_WRITABLE,EV_CTL_DEL);
 
@@ -813,6 +829,7 @@ int ixc_netif_wan6_iface_id_set(unsigned char *subnet)
     return 0;
 }
 
+/*
 inline
 int ixc_netif_wan_sendable(void)
 {
@@ -829,15 +846,20 @@ int ixc_netif_wan_sendable(void)
     if(NULL==netif->sent_first) return 1;
 
     return 0;
-}
+}*/
 
-void ixc_netif_wan_force_tx_for_netmap(void)
+unsigned int ixc_netif_wan_force_tx_for_netmap(void)
 {
     struct ixc_netif *netif=&netif_objs[IXC_NETIF_WAN];
     
-    if(!netif_wan_netmap_mode) return;
+    // 非netmap模式始终返回0,因为tap模式是直接发送
+    // 如果无法写入则会加入到写入事件,不像netmap需要累积一定数据包发送
+    if(!netif_wan_netmap_mode) return 0;
 
     ixc_netif_tx_data(netif);
+
+    return netif->sent_buf_count;
+
 }
 
 int ixc_netif_mtu_set(int if_type,unsigned short v,int is_ipv6)

@@ -7,6 +7,7 @@
 
 #define IXC_NETIF_READ_NUM 64
 #define IXC_NETIF_WRITE_NUM 64
+// WRITE_NUM一定要比sent_buf_size要小
 #define IXC_NETIF_SENT_BUF_SIZE 512
 #define IXC_NETIF_MAX 3
 
@@ -139,9 +140,10 @@ int ixc_netif_unset_ip(int if_idx,int is_ipv6);
 int ixc_netif_wan6_iface_id_set(unsigned char *subnet);
 
 /// WAN是否可以发送数据
-int ixc_netif_wan_sendable(void);
+// int ixc_netif_wan_sendable(void);
 /// 强制发送数据,只针对netmap模式
-void ixc_netif_wan_force_tx_for_netmap(void);
+// 函数返回剩余的包个数
+unsigned int ixc_netif_wan_force_tx_for_netmap(void);
 
 /// 设置MTU的值
 int ixc_netif_mtu_set(int if_type,unsigned short v,int is_ipv6);

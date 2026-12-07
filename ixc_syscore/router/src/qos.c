@@ -18,7 +18,12 @@ static struct sysloop *qos_sysloop=NULL;
 
 static void ixc_qos_sysloop_cb(struct sysloop *lp)
 {
-    while(ixc_netif_wan_sendable() && ixc_qos_have_data()) ixc_qos_pop();
+    // 弹出数据包,添加到系统循环一次弹出一个包增加了syscall
+    // 所以一次弹出一批数据包
+    for(int n=0;n<64;n++){
+        if(!ixc_qos_have_data()) break;
+         ixc_qos_pop();
+    }
 }
 
 inline static int ixc_qos_calc_slot(void *header,int is_ipv6)
