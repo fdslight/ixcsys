@@ -1652,6 +1652,12 @@ class helper(object):
         """
         # 默认关闭netmap
         self.__wan_netmap_mode = False
+        # 如果没有构建支持那么直接不支持
+        if not bool(router.IXC_NETMAP_SUPPORT):
+            logging.print_alert("NOT BUILD-IN NETMAP SUPPORT")
+            self.__wan_netmap_mode = False
+            return
+
         sysroot = os.getenv("IXC_SYSROOT", "")
         # 获取不到环境变量默认关闭
         if sysroot == "":
