@@ -1416,6 +1416,7 @@ PyInit_router(void){
     PyModule_AddIntMacro(m,IXC_NETIF_WAN);
     //
     PyModule_AddIntMacro(m,IXC_NETIF_PASS);
+    PyModule_AddIntMacro(m,IXC_NETMAP_SUPPORT);
 
 
     PyModule_AddIntMacro(m,IXC_SEC_NET_ACT_DROP);
