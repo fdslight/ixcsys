@@ -22,6 +22,12 @@
 // 还有数据
 #define IXC_NETIF_ST_HAVEDATA 1
 
+#ifdef IXC_NETMAP
+#define IXC_NETMAP_SUPPORT 1
+#else
+#define IXC_NETMAP_SUPPORT 0
+#endif
+
 struct ixc_netif{
     struct ixc_mbuf *sent_first;
     struct ixc_mbuf *sent_last;

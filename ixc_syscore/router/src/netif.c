@@ -38,10 +38,7 @@ static int netif_is_created=0;
 static int netif_wan_netmap_mode=0;
 
 #ifdef IXC_NETMAP
-#define IXC_NETMAP_SUPPORT 1
 struct nm_desc *netif_wan_nm_desc=NULL;
-#else
-#define IXC_NETMAP_SUPPORT 0
 #endif
 
 static int ixc_netif_readable_fn(struct ev *ev)
