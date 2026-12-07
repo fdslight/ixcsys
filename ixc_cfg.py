@@ -61,12 +61,12 @@ def __generate_netmap_kernel_info():
 
 def disable_netmap():
     if os.path.isfile(NETMAP_FLAG_FILE_PATH): os.remove(NETMAP_FLAG_FILE_PATH)
-    print("netmap disabled,please restart router software")
+    print("netmap is disabled,please restart router software")
 
 
 def enable_netmap():
     __generate_netmap_kernel_info()
-    print("netmap enabled,you should load netmap.ko kernel module and restart your router software")
+    print("netmap is enabled,you should load netmap.ko kernel module and restart your router software")
 
 
 class ifconfig(object):
