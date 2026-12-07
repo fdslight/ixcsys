@@ -446,7 +446,7 @@ static int __ixc_netif_wan_netmap_tx(struct ixc_netif *netif)
 {
     struct ixc_mbuf *m=NULL;
     ssize_t wsize=0;
-    int rs=0;
+    int rs=0,count=0;
 
     while(1){
         m=netif->sent_first;
@@ -470,11 +470,12 @@ static int __ixc_netif_wan_netmap_tx(struct ixc_netif *netif)
     
 
         if(NULL==netif->sent_first) netif->sent_last=NULL;
+        count+=1;
 
         ixc_mbuf_put(m);
     }
 
-    ioctl(netif->fd,NIOCTXSYNC);
+    if(count > 0) ioctl(netif->fd,NIOCTXSYNC);
 
     return rs;
 }
@@ -570,6 +571,8 @@ static int __ixc_netif_wan_netmap_receive(struct ixc_netif *netif,struct ixc_mbu
     struct ixc_mbuf *m,*m_head=NULL,*m_tail=NULL;
     void *buf;
     struct nm_pkthdr h;
+    int count=0;
+
     for(int n=0;n<IXC_NETIF_READ_NUM;n++){
         m=ixc_mbuf_get();
         if(NULL==m){
@@ -601,11 +604,12 @@ static int __ixc_netif_wan_netmap_receive(struct ixc_netif *netif,struct ixc_mbu
             m_tail->next=m;
             m_tail=m;
         }
+        count+=1;
     }
 
     *res=m_head;
     // 同步IO
-    ioctl(netif->fd,NIOCRXSYNC);
+    if(count > 0) ioctl(netif->fd,NIOCRXSYNC);
 
     return rs;
 }
