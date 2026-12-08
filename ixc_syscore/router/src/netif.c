@@ -614,6 +614,8 @@ static int __ixc_netif_wan_netmap_receive(struct ixc_netif *netif,struct ixc_mbu
 void ixc_netif_wan_force_netmap_recv(void)
 {
     struct ixc_netif *netif=ixc_netif_get(IXC_NETIF_WAN);
+    ioctl(netif->fd,NIOCRXSYNC);
+
     ixc_netif_rx_data(netif);
 }
 
