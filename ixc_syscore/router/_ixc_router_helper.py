@@ -1412,6 +1412,15 @@ class helper(object):
         else:
             logging.print_alert("WAN use tap mode")
 
+        # netmap模式要修改網卡參數,且在打开netmap之前设置网卡参数
+        if self.linux_wan_netmap_is_supported():
+            cmds = [
+                "ip link set %s promisc on" % wan_phy_ifname,
+                "ethtool -K %s tx off rx off gso off tso off gro off lro off > /dev/null" % wan_phy_ifname,
+                "ethtool -L %s rx 1 tx 1 > /dev/null" % wan_phy_ifname
+            ]
+            for cmd in cmds: subprocess.call(cmd, shell=True)
+
         self.__if_wan_fd, ifname = self.__router.netif_create(ifname, router.IXC_NETIF_WAN)
         self.router.netif_set_hwaddr(router.IXC_NETIF_WAN, netutils.str_hwaddr_to_bytes(wan_ifhwaddr))
 
@@ -1427,16 +1436,8 @@ class helper(object):
                 "ip link set %s up" % wan_phy_ifname,
                 "echo 1 > /proc/sys/net/ipv6/conf/%s/disable_ipv6" % self.__WAN_BR_NAME,
             ]
-        else:
-            # netmap模式要修改網卡參數
-            cmds = [
-                "ip link set %s promisc on" % wan_phy_ifname,
-                "ethtool -K %s tx off rx off gso off tso off gro off lro off > /dev/null" % wan_phy_ifname,
-                "ethtool -L %s rx 1 tx 1 > /dev/null" % wan_phy_ifname
-            ]
-        for cmd in cmds: subprocess.call(cmd, shell=True)
+            for cmd in cmds: subprocess.call(cmd, shell=True)
         ''''''
-
         wan_pppoe = self.__wan_configs["pppoe"]
         wan_public = self.__wan_configs["public"]
         internet_type = wan_public["internet_type"]
