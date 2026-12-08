@@ -150,6 +150,7 @@ int ixc_netif_wan6_iface_id_set(unsigned char *subnet);
 /// 强制发送数据,只针对netmap模式
 // 函数返回剩余的包个数
 unsigned int ixc_netif_wan_force_tx_for_netmap(void);
+void ixc_netif_wan_force_netmap_recv(void);
 
 /// 设置MTU的值
 int ixc_netif_mtu_set(int if_type,unsigned short v,int is_ipv6);

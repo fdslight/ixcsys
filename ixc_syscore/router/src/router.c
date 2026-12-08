@@ -1780,6 +1780,10 @@ static void ixc_myloop(void)
 
     sysloop_do();
     
+    if(ixc_ev_set.wait_timeout==0){
+        ixc_netif_wan_force_netmap_recv();
+    }
+
     if(ixc_qos_have_data()){
         ixc_ev_set.wait_timeout=0;
     }else{
