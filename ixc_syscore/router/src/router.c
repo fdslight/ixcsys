@@ -1760,8 +1760,7 @@ static int ixc_start_python(void)
 static void ixc_myloop(void)
 {
     time_t now=time(NULL);
-    unsigned int r;
-
+    
     sysloop_do();
 
     if(ixc_qos_have_data()){

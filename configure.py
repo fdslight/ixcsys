@@ -12,7 +12,6 @@ default or debug optional  arguments:
     --python3_include      python3 incldue
     --python3_lib          python3 library path
     --cflags               gcc flags
-    --with-netmap          enable netmap support
 """
 
 include_dirs = [
@@ -141,8 +140,6 @@ def main():
         debug = True
     cflags = ""
 
-    with_netmap = False
-
     for name, value in opts:
         if name == "--python3_include":
             include_dirs.append(value)
@@ -156,12 +153,7 @@ def main():
         if name == "--cflags":
             cflags = value
             continue
-        if name == "--with-netmap":
-            with_netmap = True
         ''''''
-    if with_netmap:
-        cflags = "-D IXC_NETMAP " + cflags
-
     if not include_dirs or not lib_dirs:
         if not include_dirs:
             print("NOTIFY:because of not set python3_include directory,use system default")
