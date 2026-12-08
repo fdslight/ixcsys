@@ -99,19 +99,6 @@ router_mbuf_alloc_info_get_for_debug(PyObject *self,PyObject *args)
 }
 
 static PyObject *
-router_netif_wan_netmap_mode_enable(PyObject *self,PyObject *args)
-{
-    int v;
-
-    if(!PyArg_ParseTuple(args,"p",&v)) return NULL;
-    v=ixc_netif_wan_netmap_mode_enable(v);
-    if(0!=v){
-        Py_RETURN_FALSE;
-    }
-    Py_RETURN_TRUE;
-}
-
-static PyObject *
 router_netif_create(PyObject *self,PyObject *args)
 {
     const char *name;
@@ -1270,7 +1257,6 @@ static PyMemberDef router_members[]={
 
 static PyMethodDef routerMethods[]={
     {"mbuf_alloc_info_get_for_debug",(PyCFunction)router_mbuf_alloc_info_get_for_debug,METH_NOARGS,"get mbuf info"},
-    {"netif_wan_netmap_mode_enable",(PyCFunction)router_netif_wan_netmap_mode_enable,METH_VARARGS,"enable disable WAN netmap mode"},
     {"netif_create",(PyCFunction)router_netif_create,METH_VARARGS,"create tap device"},
     {"netif_delete",(PyCFunction)router_netif_delete,METH_VARARGS,"delete tap device"},
     {"netif_get_ip",(PyCFunction)router_netif_get_ip,METH_VARARGS,"get netif ip address"},
@@ -1416,8 +1402,6 @@ PyInit_router(void){
     PyModule_AddIntMacro(m,IXC_NETIF_WAN);
     //
     PyModule_AddIntMacro(m,IXC_NETIF_PASS);
-    PyModule_AddIntMacro(m,IXC_NETMAP_SUPPORT);
-
 
     PyModule_AddIntMacro(m,IXC_SEC_NET_ACT_DROP);
     PyModule_AddIntMacro(m,IXC_SEC_NET_ACT_ACCEPT);
@@ -1779,23 +1763,13 @@ static void ixc_myloop(void)
     unsigned int r;
 
     sysloop_do();
-    
-    if(ixc_ev_set.wait_timeout==0){
-        ixc_netif_wan_force_netmap_recv();
-    }
 
     if(ixc_qos_have_data()){
         ixc_ev_set.wait_timeout=0;
     }else{
-        // wan由于未netmap可能会积累到一定数据包再发送减少syscall,如果需要IO等待,那么这里就强制冲刷数据
-        // 避免数据包滞留
-        r=ixc_netif_wan_force_tx_for_netmap();
-        if(0==r) ixc_ev_set.wait_timeout=IXC_IO_WAIT_TIMEOUT;
-        else ixc_ev_set.wait_timeout=0;
+        ixc_ev_set.wait_timeout=IXC_IO_WAIT_TIMEOUT;
     }
-   
     if(now-loop_time_up<30) return;
-
     // 每隔30s调用一次python循环
     loop_time_up=now;
     ixc_python_loop();

@@ -1,10 +1,3 @@
-#ifdef IXC_NETMAP
-#define NETMAP_WITH_LIBS
-#include <net/netmap_user.h>
-#include <sys/ioctl.h>
-#include<fcntl.h>
-#endif
-
 #include<stdio.h>
 #include<stdlib.h>
 #include<errno.h>
@@ -32,14 +25,6 @@
 static struct ixc_netif netif_objs[IXC_NETIF_MAX];
 static struct ev_set *netif_ev_set;
 static int netif_is_initialized=0;
-// 接口是否已经被创建
-static int netif_is_created=0;
-// WAN是否是netmap模式
-static int netif_wan_netmap_mode=0;
-
-#ifdef IXC_NETMAP
-struct nm_desc *netif_wan_nm_desc=NULL;
-#endif
 
 static int ixc_netif_readable_fn(struct ev *ev)
 {
@@ -122,45 +107,6 @@ void ixc_netif_uninit(void)
     }
 
     netif_is_initialized=0;
-    netif_is_created=0;
-}
-
-#ifdef IXC_NETMAP
-static int __ixc_netif_create_for_wan_netmap_mode(const char *ifname)
-{
-    char name[256];
-    int flags,fd;
-
-    sprintf(name,"netmap:%s",ifname);
-    netif_wan_nm_desc=nm_open(name,NULL,0,0);
-
-    if(NULL==netif_wan_nm_desc) return -1;
-
-    fd=NETMAP_FD(netif_wan_nm_desc);
-    flags=fcntl(fd,F_GETFL,0);
-    fcntl(fd,F_SETFL,flags | O_NONBLOCK);
-    
-    return fd;
-}
-static void __ixc_netif_wan_netmap_close() {
-    nm_close(netif_wan_nm_desc);
-}
-#else
-// WAN接口的NETMAP模式
-static int __ixc_netif_create_for_wan_netmap_mode(const char *ifname){return -1;}
-static void __ixc_netif_wan_netmap_close() {}
-#endif
-
-int ixc_netif_wan_netmap_mode_enable(int enable)
-{
-    // 没有编译NETMAP支持那么始终为0
-    if(!IXC_NETMAP_SUPPORT){
-        netif_wan_netmap_mode=0;
-        return 0;
-    }
-    netif_wan_netmap_mode=enable;
-
-    return 0;
 }
 
 int ixc_netif_create(const char *devname,char res_devname[],int if_idx)
@@ -189,35 +135,22 @@ int ixc_netif_create(const char *devname,char res_devname[],int if_idx)
     bzero(netif,sizeof(struct ixc_netif));
 
     strcpy(res_devname,devname);
-
-    if(!netif_wan_netmap_mode || IXC_NETIF_WAN!=if_idx){
-        fd=tapdev_create(res_devname);
-        if(fd<0){
-            STDERR("ERROR:cannot create tap device %s\r\n",res_devname);
-            ixc_router_exit();
-            return -1;
-        }
-        tapdev_up(res_devname);
-        tapdev_set_nonblocking(fd);
-    }else{
-        fd=__ixc_netif_create_for_wan_netmap_mode(res_devname);
-        if(fd<0){
-            STDERR("ERROR:cannot create socket for WAN netmap %s\r\n",devname);
-            ixc_router_exit();
-            return -1;
-        }
+    fd=tapdev_create(res_devname);
+    if(fd<0){
+        STDERR("ERROR:cannot create tap device %s\r\n",res_devname);
+        ixc_router_exit();
+        return -1;
     }
+    tapdev_up(res_devname);
+    tapdev_set_nonblocking(fd);
+
 
     strcpy(netif->devname,res_devname);
 
     ev=ev_create(netif_ev_set,fd);
 
     if(NULL==ev){
-        if(!netif_wan_netmap_mode){
-            tapdev_close(fd,res_devname);
-        }else{
-            close(fd);
-        }
+        tapdev_close(fd,res_devname);
         STDERR("cannot ev for netif %s\r\n",res_devname);
         return -1;
     }
@@ -247,7 +180,6 @@ int ixc_netif_create(const char *devname,char res_devname[],int if_idx)
 
     netif->sec_time=time(NULL);
     netif->sent_buf_count=0;
-    netif_is_created=1;
 
     return fd;
 }
@@ -272,13 +204,8 @@ void ixc_netif_delete(int if_idx)
     if(!netif->is_used) return;
 
     ev_delete(netif_ev_set,ev_get(netif_ev_set,netif->fd));
-
-    if(!netif_wan_netmap_mode || IXC_NETIF_WAN!=netif->type){
-        tapdev_close(netif->fd,netif->devname);
-    }else{
-        __ixc_netif_wan_netmap_close();
-    }
-
+    tapdev_close(netif->fd,netif->devname);
+    
     // 此处回收mbuf
     m=netif->sent_first;
     while(NULL!=m){
@@ -425,60 +352,11 @@ int ixc_netif_send(struct ixc_mbuf *m)
     netif->sent_last=m;
     netif->sent_buf_count+=1;
 
-    // WAN的NETMAP模式不及时发包,堆积到一定数据量之后再发送数据包
-    if(IXC_NETIF_WAN==netif->type && netif_wan_netmap_mode){
-        if(netif->sent_buf_count>=IXC_NETIF_WRITE_NUM){
-            ixc_netif_tx_data(netif);
-        }
-    }else{
-        ixc_netif_tx_data(netif);
-    }
+    ixc_netif_tx_data(netif);
+    
 
     return 0;
 }
-
-#ifdef IXC_NETMAP
-/// wan netmap网卡发送数据
-static int __ixc_netif_wan_netmap_tx(struct ixc_netif *netif)
-{
-    struct ixc_mbuf *m=NULL;
-    ssize_t wsize=0;
-    int rs=0,count=0;
-
-    while(1){
-        m=netif->sent_first;
-        if(NULL==m) {
-            rs=IXC_NETIF_ST_NODATA;
-            break;
-        };
-
-        wsize=nm_inject(netif_wan_nm_desc,m->data+m->begin,m->end-m->begin);
-        if(0==wsize){
-            rs=IXC_NETIF_ST_HAVEDATA;
-            break;
-        }
-
-
-        netif->tx_traffic+=wsize;
-        netif->tx_npkt_cnt+=1;
-
-        netif->sent_first=m->next;
-        netif->sent_buf_count-=1;
-    
-
-        if(NULL==netif->sent_first) netif->sent_last=NULL;
-        count+=1;
-
-        ixc_mbuf_put(m);
-    }
-
-    if(count > 0) ioctl(netif->fd,NIOCTXSYNC);
-
-    return rs;
-}
-#else
-static int __ixc_netif_wan_netmap_tx(struct ixc_netif *netif){return 0;}
-#endif
 
 static int __ixc_netif_tap_tx(struct ixc_netif *netif)
 {
@@ -531,12 +409,8 @@ int ixc_netif_tx_data(struct ixc_netif *netif)
         return -1;
     }
 
-    if(!netif_wan_netmap_mode || IXC_NETIF_WAN!=netif->type){
-        rs=__ixc_netif_tap_tx(netif);
-    }else{
-        rs=__ixc_netif_wan_netmap_tx(netif);
-    }
-
+    rs=__ixc_netif_tap_tx(netif);
+    
     if(rs<0){
         STDERR("ERROR:tx data ERROR from net device %s\r\n",netif->devname);
         return -1;
@@ -544,14 +418,7 @@ int ixc_netif_tx_data(struct ixc_netif *netif)
 
     // 加入到写入事件
     if(rs>=0 && NULL!=netif->sent_first) {
-        // NETMAP模式特殊处理
-        if(IXC_NETIF_WAN==netif->type && netif_wan_netmap_mode){
-            if(netif->sent_buf_count>=IXC_NETIF_WRITE_NUM){
-                ev_modify(netif_ev_set,ev,EV_WRITABLE,EV_CTL_ADD);
-            }
-        }else{
             ev_modify(netif_ev_set,ev,EV_WRITABLE,EV_CTL_ADD);
-        }
     }
     // 如果没有数据可写那么删除写事件
     if(NULL==netif->sent_first) ev_modify(netif_ev_set,ev,EV_WRITABLE,EV_CTL_DEL);
@@ -560,69 +427,6 @@ int ixc_netif_tx_data(struct ixc_netif *netif)
 
     return rs;
 }
-
-#ifdef IXC_NETMAP
-static int __ixc_netif_wan_netmap_receive(struct ixc_netif *netif,struct ixc_mbuf **res)
-{
-    int rs=0;
-    struct ixc_mbuf *m,*m_head=NULL,*m_tail=NULL;
-    void *buf;
-    struct nm_pkthdr h;
-    //int count=0;
-
-    for(int n=0;n<IXC_NETIF_READ_NUM;n++){
-        m=ixc_mbuf_get();
-        if(NULL==m){
-            STDERR("ERROR:cannot get mbuf\r\n");
-            break;
-        }
-        buf = nm_nextpkt(netif_wan_nm_desc, &h);
-        if(NULL==buf){
-            ixc_mbuf_put(m);
-            break;
-        }
-
-        netif->rx_traffic+=h.len;
-        netif->rx_npkt_cnt+=1;
-        
-        m->netif=netif;
-        m->begin=IXC_MBUF_BEGIN;
-        m->offset=m->begin;
-        m->tail=m->offset+h.len;
-        m->end=m->tail;
-        m->next=NULL;
-
-        memcpy(m->data+m->begin,buf,h.len);
-
-        if(NULL==m_head){
-            m_head=m;
-            m_tail=m;
-        }else{
-            m_tail->next=m;
-            m_tail=m;
-        }
-        //count+=1;
-    }
-
-    *res=m_head;
-    // 同步IO
-    //if(count > 0) ioctl(netif->fd,NIOCRXSYNC);
-
-    return rs;
-}
-
-void ixc_netif_wan_force_netmap_recv(void)
-{
-    struct ixc_netif *netif=ixc_netif_get(IXC_NETIF_WAN);
-    ioctl(netif->fd,NIOCRXSYNC);
-
-    ixc_netif_rx_data(netif);
-}
-
-#else
-static int __ixc_netif_wan_netmap_receive(struct ixc_netif *netif,struct ixc_mbuf **res){return 0;}
-void ixc_netif_wan_force_netmap_recv(void){}
-#endif
 
 static int __ixc_netif_tap_receive(struct ixc_netif *netif,struct ixc_mbuf **res)
 {
@@ -688,12 +492,7 @@ int ixc_netif_rx_data(struct ixc_netif *netif)
         return -1;
     }
 
-    if(!netif_wan_netmap_mode || IXC_NETIF_WAN!=netif->type){
-        rs=__ixc_netif_tap_receive(netif,&m_res);
-    }else{
-        rs=__ixc_netif_wan_netmap_receive(netif,&m_res);
-    }
-
+    rs=__ixc_netif_tap_receive(netif,&m_res);
     // 此处处理错误
     if(rs<0){
         STDERR("ERROR:recevice data error from net device %s\r\n",netif->devname);
@@ -838,39 +637,6 @@ int ixc_netif_wan6_iface_id_set(unsigned char *subnet)
     }
     
     return 0;
-}
-
-/*
-inline
-int ixc_netif_wan_sendable(void)
-{
-    struct ixc_netif *netif=&netif_objs[IXC_NETIF_WAN];
-
-     // 首先尝试清空数据
-    // netmap模式积累一定缓冲区之后再发送
-    if(netif_wan_netmap_mode){
-        if(netif->sent_buf_count>=64) ixc_netif_tx_data(netif);
-    }else{
-        ixc_netif_tx_data(netif);
-    }
-
-    if(NULL==netif->sent_first) return 1;
-
-    return 0;
-}*/
-
-unsigned int ixc_netif_wan_force_tx_for_netmap(void)
-{
-    struct ixc_netif *netif=&netif_objs[IXC_NETIF_WAN];
-    
-    // 非netmap模式始终返回0,因为tap模式是直接发送
-    // 如果无法写入则会加入到写入事件,不像netmap需要累积一定数据包发送
-    if(!netif_wan_netmap_mode) return 0;
-
-    ixc_netif_tx_data(netif);
-
-    return netif->sent_buf_count;
-
 }
 
 int ixc_netif_mtu_set(int if_type,unsigned short v,int is_ipv6)

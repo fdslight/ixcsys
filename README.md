@@ -64,8 +64,3 @@ nodebug")
 # why use Linux tuntap
 
 netmap is not the part of Linux kernel,though FreeBSD support netmap,but FreeBSD less hardware is supported.
-
-# use linux netmap（not recommended）
-
-WAN netmap is supported,you need install netmap from source and load netmap.ko kernel module,use ixc_cfg.py configure it last  
-Note:for kernel is changed,you should re-build netmap and run ixc_cfg.py re-enable it.

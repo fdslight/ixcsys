@@ -12,8 +12,6 @@ import pywind.lib.netutils as netutils
 
 helper = """if wan | lan  hwaddr your_hardware_addresss
 if wan dev your_network_card_name
-if wan netmap enable
-if wan netmap disable
 if lan dev your_network_card_name1[,your_network_card_name2,your_network_card_name3,...]
 if lan manage_addr your_manage_ip_addr
 if lan ip_addr your_lan_gateway_addr
@@ -45,28 +43,6 @@ def get_if_net_devices():
         results.append(if_name)
 
     return results
-
-
-# netmap标志文件路径
-NETMAP_FLAG_FILE_PATH = "/opt/ixcsys/wan_netmap_mode"
-
-
-def __generate_netmap_kernel_info():
-    r = subprocess.run("uname -r", capture_output=True, shell=True)
-    cur_kernel = r.stdout.decode()
-    with open(NETMAP_FLAG_FILE_PATH, "w") as f:
-        f.write(cur_kernel)
-    f.close()
-
-
-def disable_netmap():
-    if os.path.isfile(NETMAP_FLAG_FILE_PATH): os.remove(NETMAP_FLAG_FILE_PATH)
-    print("netmap is disabled,please restart router software")
-
-
-def enable_netmap():
-    __generate_netmap_kernel_info()
-    print("netmap is enabled,you should load netmap.ko kernel module and restart your router software")
 
 
 class ifconfig(object):
@@ -176,22 +152,14 @@ class ifconfig(object):
         if len(seq) < 2:
             print(helper)
             return
-        if seq[0] not in ("dev", "netmap", "hwaddr",):
+        if seq[0] not in ("dev", "hwaddr",):
             print(helper)
             return
 
         if seq[0] == "dev":
             self.wan_do_dev(seq[1])
-        elif seq[0] == "netmap":
-            self.wan_do_netmap(seq[1])
         else:
             self.wan_do_hwaddr(seq[1])
-
-    def wan_do_netmap(self, act: str):
-        if act == "enable":
-            enable_netmap()
-        else:
-            disable_netmap()
 
     def wan_do_dev(self, devname: str):
         if devname not in get_if_net_devices():

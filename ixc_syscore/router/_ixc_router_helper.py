@@ -971,8 +971,6 @@ class helper(object):
     __conf_dir = None
     __rpc_instance = None
 
-    __wan_netmap_mode = None
-
     def load_lan_configs(self):
         path = "%s/lan.ini" % self.__conf_dir
         self.__lan_configs = conf.ini_parse_from_file(path)
@@ -1139,16 +1137,13 @@ class helper(object):
             time.sleep(10)
         if self.is_linux:
             cmds = [
+                "ip link set %s down" % self.__WAN_BR_NAME,
+                "ip link set %s down" % self.__WAN_NAME,
+                "ip link del %s" % self.__WAN_BR_NAME,
                 "ip link set %s down" % self.__LAN_NAME,
                 "ip link set %s down" % self.__LAN_BR_NAME,
                 "ip link del %s" % self.__LAN_BR_NAME,
             ]
-            x = [
-                "ip link set %s down" % self.__WAN_BR_NAME,
-                "ip link set %s down" % self.__WAN_NAME,
-                "ip link del %s" % self.__WAN_BR_NAME,
-            ]
-            if not self.linux_wan_netmap_is_supported(): cmds = x + cmds
         else:
             cmds = [
                 "ifconfig %s destroy" % self.__LAN_BR_NAME,
@@ -1256,11 +1251,6 @@ class helper(object):
                 self.router.sec_net_add_dst(byte_hwaddr, byte_ipaddr, prefix, is_ipv6)
             ''''''
         ''''''
-
-    def linux_wan_netmap_is_supported(self):
-        """wan接口是否支持netmap
-        """
-        return self.__wan_netmap_mode
 
     def start_lan(self):
         self.load_lan_configs()
@@ -1405,38 +1395,18 @@ class helper(object):
         self.__pppoe = pppoe.pppoe(self)
         ifname = self.__WAN_NAME
 
-        # netmap使用物理网口
-        if self.linux_wan_netmap_is_supported():
-            logging.print_alert("WAN use netmap mode")
-            ifname = wan_phy_ifname
-        else:
-            logging.print_alert("WAN use tap mode")
-
-        # netmap模式要修改網卡參數,且在打开netmap之前设置网卡参数
-        if self.linux_wan_netmap_is_supported():
-            cmds = [
-                "ip link set %s promisc on" % wan_phy_ifname,
-                "ethtool -K %s tx off rx off gso off tso off gro off lro off > /dev/null" % wan_phy_ifname,
-                "ethtool -L %s rx 1 tx 1 > /dev/null" % wan_phy_ifname
-            ]
-            for cmd in cmds: subprocess.call(cmd, shell=True)
-
         self.__if_wan_fd, ifname = self.__router.netif_create(ifname, router.IXC_NETIF_WAN)
         self.router.netif_set_hwaddr(router.IXC_NETIF_WAN, netutils.str_hwaddr_to_bytes(wan_ifhwaddr))
 
-        if not self.linux_wan_netmap_is_supported(): self.__WAN_NAME = ifname
-
         ifname = self.__WAN_NAME
-        # 不支持netmap的时候使用tap模式
-        if not self.linux_wan_netmap_is_supported():
-            self.linux_br_create(self.__WAN_BR_NAME, [wan_phy_ifname, ifname, ])
-            cmds = [
-                "ip link set %s promisc on" % wan_phy_ifname,
-                "ip link set %s promisc on" % ifname,
-                "ip link set %s up" % wan_phy_ifname,
-                "echo 1 > /proc/sys/net/ipv6/conf/%s/disable_ipv6" % self.__WAN_BR_NAME,
-            ]
-            for cmd in cmds: subprocess.call(cmd, shell=True)
+        self.linux_br_create(self.__WAN_BR_NAME, [wan_phy_ifname, ifname, ])
+        cmds = [
+            "ip link set %s promisc on" % wan_phy_ifname,
+            "ip link set %s promisc on" % ifname,
+            "ip link set %s up" % wan_phy_ifname,
+            "echo 1 > /proc/sys/net/ipv6/conf/%s/disable_ipv6" % self.__WAN_BR_NAME,
+        ]
+        for cmd in cmds: subprocess.call(cmd, shell=True)
         ''''''
         wan_pppoe = self.__wan_configs["pppoe"]
         wan_public = self.__wan_configs["public"]
@@ -1645,52 +1615,7 @@ class helper(object):
             s = r.stdout.decode()
             p = s.find("if_tap.ko")
             if p < 0: subprocess.call("kldload if_tap", shell=True)
-        # 初始化需要设置,运行期间不可设置,否则会出问题
-        self.wan_netmap_mode_auto_set()
         ''''''
-
-    def wan_netmap_mode_auto_set(self):
-        """wan netmap运行模式自动设置
-        """
-        # 默认关闭netmap
-        self.__wan_netmap_mode = False
-        # 如果没有构建支持那么直接不支持
-        if not bool(router.IXC_NETMAP_SUPPORT):
-            logging.print_alert("NOT BUILD-IN NETMAP SUPPORT")
-            self.__wan_netmap_mode = False
-            return
-
-        sysroot = os.getenv("IXC_SYSROOT", "")
-        # 获取不到环境变量默认关闭
-        if sysroot == "":
-            self.__wan_netmap_mode = False
-            return
-            # 如果存在标志文件,那么使用,不存在那么就不使用
-        path = "%s/wan_netmap_mode" % sysroot
-        if not os.path.isfile(path):
-            self.__wan_netmap_mode = False
-            return
-        # 获取内核版本并且与当前版本比对查看是否一致
-        with open(path, "r") as f:
-            nm_kernel = f.read()
-        f.close()
-        r = subprocess.run("uname -r", capture_output=True, shell=True)
-        cur_kernel = r.stdout.decode()
-        if cur_kernel != nm_kernel:
-            logging.print_error("Linux kernel is changed,cannot use WAN netmap mode")
-            self.__wan_netmap_mode = False
-            return
-        # 检查内核模块是否被加载
-        r = subprocess.run("lsmod | grep netmap", capture_output=True, shell=True)
-        s = r.stdout.decode()
-        s = s.replace("\n", "")
-        s = s.replace("\r", "")
-        s = s.strip()
-        if not s:
-            logging.print_error("kernel module netmap.ko not found,cannot use WAN netmap mode")
-            self.__wan_netmap_mode = False
-            return
-        self.__wan_netmap_mode = True
 
     def stop_apport_for_coredump(self):
         """停用apport,此功能和coredump冲突
@@ -1709,8 +1634,6 @@ class helper(object):
 
     def start(self):
         self.stop_apport_for_coredump()
-        if self.linux_wan_netmap_is_supported():
-            self.__router.netif_wan_netmap_mode_enable(True)
         self.start_lan()
         self.start_wan()
 
