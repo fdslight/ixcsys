@@ -177,7 +177,7 @@ static void ixc_ip_handle_from_lan(struct ixc_mbuf *m,struct netutil_iphdr *iphd
         a=iphdr->dst_addr;
         b=m->src_hwaddr;
         ixc_router_syslog2("beause of system setting,drop thirty DNS %d.%d.%d.%d from mac \
-            %02X:%02X:%02X:%02X:%02X:%02X",a[0],a[1],a[2],a[3],b[0],b[1],b[2],b[3],b[4],b[5]);
+        %02X:%02X:%02X:%02X:%02X:%02X",a[0],a[1],a[2],a[3],b[0],b[1],b[2],b[3],b[4],b[5]);
         ixc_mbuf_put(m);
         return;
     }
