@@ -17,12 +17,11 @@ A software router for Linux
 2. sudo apt install libpython3-dev
 3. sudo apt install tftpd-hpa
 4. sudo apt install lsb-release
-5. sudo apt install curl  
-6. sudo apt install ethtool
-7. sudo pip3 install dnspython3
-8. sudo pip3 install cryptography
-9. sudo pip3 install cloudflare-ddns
-10. sudo pip3 install s-tui
+5. sudo apt install curl
+6. sudo pip3 install dnspython3
+7. sudo pip3 install cryptography
+8. sudo pip3 install cloudflare-ddns
+9. sudo pip3 install s-tui
 
 # build ixcsys
 
