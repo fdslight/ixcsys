@@ -164,7 +164,7 @@ static int ixc_ip6_is_no_system_dns_req(struct ixc_mbuf *m,struct netutil_ip6hdr
 static void ixc_ip6_handle_from_lan(struct ixc_mbuf *m,struct netutil_ip6hdr *header)
 {
     unsigned char *a,*b;
-
+    
     if(!ixc_g_network_is_enabled()){
         ixc_mbuf_put(m);
         return;
@@ -180,8 +180,8 @@ static void ixc_ip6_handle_from_lan(struct ixc_mbuf *m,struct netutil_ip6hdr *he
     if(ip6_enable_no_system_dns_drop && ixc_ip6_is_no_system_dns_req(m,header)){
         a=header->dst_addr;
         b=m->src_hwaddr;
-        ixc_router_syslog2("beause of system setting,drop thirty DNSv6 %x:%x:%x:%x:%x:%x:%x:%x:%x:%x:%x:%x:%x:%x:%x:%x from mac \
-            %x:%x:%x:%x:%x:%x",a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],a[8],a[9],a[10],a[11],a[12],a[13],a[14],a[15],\
+        ixc_router_syslog2("beause of system setting,drop thirty DNSv6 %02x:%02x:%02x:%02x:%02x:%02x:%02x:%02x:%02x:%02x:%02x:%02x:%02x:%02x:%02x:%02x from mac \
+            %02X:%02X:%02X:%02X:%02X:%02X",a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],a[8],a[9],a[10],a[11],a[12],a[13],a[14],a[15],\
             b[0],b[1],b[2],b[3],b[4],b[5]);
         ixc_mbuf_put(m);
         return;
