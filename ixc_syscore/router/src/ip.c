@@ -176,7 +176,7 @@ static void ixc_ip_handle_from_lan(struct ixc_mbuf *m,struct netutil_iphdr *iphd
     if(ip_enable_no_system_dns_drop && ixc_ip_is_no_system_dns_req(m,iphdr)){
         a=iphdr->dst_addr;
         b=m->src_hwaddr;
-        ixc_router_syslog2("beause of system setting,drop thirty DNS6 %X:%X:%X:%X:%X:%X:%X:%X:%X:%X:%X:%X:%X:%X:%X:%X from mac \
+        ixc_router_syslog2("beause of system setting,drop thirty DNS %d.%d.%d.%d from mac \
             %x:%x:%x:%x:%x:%x",a[0],a[1],a[2],a[3],b[0],b[1],b[2],b[3],b[4],b[5]);
         ixc_mbuf_put(m);
         return;
