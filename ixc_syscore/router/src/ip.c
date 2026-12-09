@@ -147,6 +147,7 @@ static void ixc_ip_handle_from_lan(struct ixc_mbuf *m,struct netutil_iphdr *iphd
     struct netutil_udphdr *udphdr;
     int hdr_len=(iphdr->ver_and_ihl & 0x0f) *4;
     struct ixc_netif *netif=m->netif;
+    unsigned char *a,*b;
 
     if(!netif->isset_ip){
         ixc_mbuf_put(m);
@@ -173,6 +174,10 @@ static void ixc_ip_handle_from_lan(struct ixc_mbuf *m,struct netutil_iphdr *iphd
 
     // 如果开启非系统DNS请求丢弃,检查是否是系统DNS请求,如果不是那么丢弃数据包
     if(ip_enable_no_system_dns_drop && ixc_ip_is_no_system_dns_req(m,iphdr)){
+        a=iphdr->dst_addr;
+        b=m->src_hwaddr;
+        ixc_router_syslog2("beause of system setting,drop thirty DNS6 %X:%X:%X:%X:%X:%X:%X:%X:%X:%X:%X:%X:%X:%X:%X:%X from mac \
+            %x:%x:%x:%x:%x:%x",a[0],a[1],a[2],a[3],b[0],b[1],b[2],b[3],b[4],b[5]);
         ixc_mbuf_put(m);
         return;
     }
