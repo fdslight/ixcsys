@@ -1396,6 +1396,7 @@ PyInit_router(void){
     PyModule_AddIntMacro(m,IXC_FLAG_SRC_FILTER);
     PyModule_AddIntMacro(m,IXC_FLAG_ROUTE_FWD);
     PyModule_AddIntMacro(m,IXC_FLAG_TRAFFIC_LOG);
+    PyModule_AddIntMacro(m,IXC_FLAG_IEEE1905_1);
 
     PyModule_AddIntMacro(m,IXC_NETIF_LAN);
     //
