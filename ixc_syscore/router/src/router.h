@@ -16,6 +16,8 @@
 #define IXC_FLAG_ROUTE_FWD 4
 /// 流量日志
 #define IXC_FLAG_TRAFFIC_LOG 5
+/// IEEE1905.1协议
+#define IXC_FLAG_IEEE1905_1 6
 
 
 #include<sys/types.h>

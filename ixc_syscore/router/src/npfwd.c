@@ -52,6 +52,14 @@ static void ixc_npfwd_send2if_for_pppoe(struct ixc_mbuf *m)
     ixc_pppoe_send(m);
 }
 
+static void ixc_nfpwd_fwd2lan_for_ieee1905_1(struct ixc_mbuf *mbuf)
+{
+    struct ixc_netif *netif=ixc_netif_get(IXC_NETIF_LAN);
+    mbuf->netif=netif;
+
+    ixc_ether_send(mbuf,0);
+}
+
 static void ixc_npfwd_rx_data(int fd)
 {
     struct ixc_mbuf *m;
@@ -121,6 +129,8 @@ static void ixc_npfwd_rx_data(int fd)
         }*/
 
         m=mbufs[n];
+        m->next=NULL;
+        
         recv_size=pkts[n].msg_len;
 
         //DBG_FLAGS;
@@ -197,6 +207,9 @@ static void ixc_npfwd_rx_data(int fd)
             case IXC_FLAG_ROUTE_FWD:
                 //DBG_FLAGS;
                 ixc_ip_send(m);
+                break;
+            case IXC_FLAG_IEEE1905_1:
+                ixc_nfpwd_fwd2lan_for_ieee1905_1(m);
                 break;
             default:
                 //DBG_FLAGS;

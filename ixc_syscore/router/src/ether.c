@@ -11,6 +11,7 @@
 #include "route.h"
 #include "traffic_log.h"
 #include "passthrough.h"
+#include "npfwd.h"
 
 #include "../../../pywind/clib/debug.h"
 
@@ -255,6 +256,12 @@ void ixc_ether_handle(struct ixc_mbuf *mbuf)
             ixc_mbuf_put(mbuf);
             return;
         }*/
+    }
+
+    // LAN的IEEE1905.1数据包进行重定向
+    if(IXC_NETIF_LAN==netif->type && 0x893a==type){
+        ixc_npfwd_send_raw(mbuf,0,IXC_FLAG_IEEE1905_1);
+        return;
     }
 
     switch (type){
