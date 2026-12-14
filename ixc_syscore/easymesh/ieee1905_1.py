@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-import struct
+import struct, sys
 
+sys.path.append("../../")
 import pywind.lib.netutils as netutils
 
 MSG_VERSION = 0
@@ -31,6 +32,10 @@ class ieee1905_1(object):
     pass
 
 
+class ieee1905_1_error(Exception):
+    pass
+
+
 class builder(ieee1905_1):
     __list = None
     __slice_size = None
@@ -53,7 +58,7 @@ class builder(ieee1905_1):
             self.add_tlv(_type, value)
         ''''''
 
-    def build(self, src: bytes, dst: bytes, msg_type: int, msg_id: int, relay: bool):
+    def build(self, dst: bytes, src: bytes, msg_type: int, msg_id: int, relay: bool):
         results = []
         self.__list.append(bytes([0, 0, 0]))
         data = b"".join(self.__list)
@@ -73,18 +78,18 @@ class builder(ieee1905_1):
             e = b + block_size
             t = data[b:e]
             b = e
-            tt = b"".join([src, dst, struct.pack("!H", 0x893a), header, t])
+            tt = b"".join([dst, src, struct.pack("!H", 0x893a), header, t])
             results.append(tt)
-            data_length = data_length - block_size
+            data_length = data_length - len(t)
 
         self.__list = []
         return results
 
-    def build2(self, src: str, dst: str, msg_type: int, msg_id: int, relay: bool):
+    def build2(self, dst: str, src: str, msg_type: int, msg_id: int, relay: bool):
         byte_src = netutils.str_hwaddr_to_bytes(src)
         byte_dst = netutils.str_hwaddr_to_bytes(dst)
 
-        return self.build(byte_src, byte_dst, msg_type, msg_id, relay)
+        return self.build(byte_dst, byte_src, msg_type, msg_id, relay)
 
 
 class parser(ieee1905_1):
@@ -93,10 +98,68 @@ class parser(ieee1905_1):
     def __init__(self):
         self.__packets = {}
 
+    def __parse_tlv_format(self, byte_data: bytes):
+        tlv_results = []
+        while True:
+            if len(byte_data) < 3:
+                raise ieee1905_1_error("wrong ieee tlv format")
+            _type, length = struct.unpack("!BH", byte_data[0:3])
+            if _type == 0 and length != 0:
+                raise ieee1905_1_error("wrong ieee tlv format for end")
+            if _type == 0 and length == 0:
+                break
+            byte_data = byte_data[3:]
+            value = byte_data[0:length]
+            byte_data = byte_data[length:]
+            tlv_results.append((_type, value,))
+        return tlv_results
+
     def parse(self, byte_data: str):
         if len(byte_data) < 22: return
-        src_byte, dst_byte, ether_type = struct.unpack("!6s6sH", byte_data[0:14])
+        dst_byte, src_byte, ether_type = struct.unpack("!6s6sH", byte_data[0:14])
         byte_data = byte_data[14:]
         ver, _, _type, msg_id, frag_id, flags, = struct.unpack("!BBHHBB", byte_data[0:8])
         byte_data = byte_data[8:]
         if ver != 0: return
+
+        if frag_id == 0x00 and flags & 0b_1000_0000 == 0b_1000_0000:
+            tlv = self.__parse_tlv_format(byte_data)
+            rs = (dst_byte, src_byte, _type, msg_id, flags & 0b_0100_0000 == 0b_0100_0000, tlv)
+            return rs
+
+        return None
+
+    def get_tlv_value(self, _type, tlvs: list):
+        r = None
+        for _t, v in tlvs:
+            if _t == _type:
+                r = v
+                break
+            ''''''
+        return r
+
+
+import socket
+
+sock = socket.socket(
+    socket.AF_PACKET,
+    socket.SOCK_RAW,
+    socket.htons(0x893A)
+)
+p = parser()
+sock.bind(("enp0s4", 0))
+while True:
+    packet, addr = sock.recvfrom(65535)
+    r = p.parse(packet)
+    if r[2] != 0x0007: continue
+    al_mac = p.get_tlv_value(0x01, r[5])
+    b = builder()
+    b.add_multi_tlv([
+        (0x01, netutils.str_hwaddr_to_bytes("6c:3c:8c:7c:b6:38")),
+        (15,bytes([0x00])),
+        (16,bytes([0x00])),
+        (0x80,bytes([0x01,0x00])),
+    ])
+    sent=b.build(al_mac,netutils.str_hwaddr_to_bytes("6c:3c:8c:7c:b6:38"), 0x0008, r[3], False)
+    sock.send(sent[0])
+    print("Send")
