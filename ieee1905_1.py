@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-import struct, sys
+import struct
 
-sys.path.append("../../")
 import pywind.lib.netutils as netutils
 
 MSG_VERSION = 0
