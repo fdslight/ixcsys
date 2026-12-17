@@ -544,6 +544,17 @@ router_ip6_nat66_enable(PyObject *self,PyObject *args)
     Py_RETURN_NONE;
 }
 
+static PyObject *
+router_ip6_ra_unicastonly_enable(PyObject *self,PyObject *args)
+{
+    int enable;
+    if(!PyArg_ParseTuple(args,"p",&enable)) return NULL;
+
+    ip6_ra_unicastonly_enable(enable);
+
+    Py_RETURN_NONE;
+}
+
 /// 添加路由
 static PyObject *
 router_route_add(PyObject *self,PyObject *args)
@@ -1284,6 +1295,8 @@ static PyMethodDef routerMethods[]={
     {"ip_rewrite_for_pass_set",(PyCFunction)router_ip_rewrite_for_pass_set,METH_VARARGS,"set ip rewrite pass address"},
     //
     {"ip6_nat66_enable",(PyCFunction)router_ip6_nat66_enable,METH_VARARGS,"enable/disable nat66"},
+    //
+    {"ip6_ra_unicastonly_enable",(PyCFunction)router_ip6_ra_unicastonly_enable,METH_VARARGS,"enable/disable icmpv6 ra unicastonly"},
     //
     {"route_add",(PyCFunction)router_route_add,METH_VARARGS,"add route"},
     {"route_del",(PyCFunction)router_route_del,METH_VARARGS,"delete route"},

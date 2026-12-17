@@ -15,13 +15,29 @@ class controller(base_controller.BaseController):
     def handle(self):
         ipv6_type = self.request.get_argument("ipv6_type", is_seq=False, is_qs=False)
         ip6_addr = self.request.get_argument("static_ipv6", is_qs=False, is_seq=False)
-        ipv6_security = self.request.get_argument("enable_ipv6_security", is_qs=False, is_seq=False)
+        ipv6_security = self.request.get_argument(
+            "enable_ipv6_security",
+            is_qs=False,
+            is_seq=False
+        )
+        ip6_ra_unicastonly_enable = self.request.get_argument(
+            "ip6_ra_unicastonly_enable",
+            is_qs=False,
+            is_seq=False
+        )
 
         if not ipv6_security: ipv6_security = 0
         try:
             enable_ipv6_security = bool(int(ipv6_security))
         except ValueError:
             self.json_resp(True, "wrong enable_ipv6_security value")
+            return
+
+        if not ip6_ra_unicastonly_enable: ip6_ra_unicastonly_enable = 0
+        try:
+            ip6_ra_unicastonly_enable = bool(int(ip6_ra_unicastonly_enable))
+        except ValueError:
+            self.json_resp(True, "wrong ip6_ra_unicastonly_enable value")
             return
 
         try:
@@ -66,7 +82,18 @@ class controller(base_controller.BaseController):
         RPC.fn_call("router", "/config", "lan_ipv6_pass_enable", enable_ipv6_pass)
         RPC.fn_call("router", "/config", "lan_static_ipv6_enable", enable_static_v6)
         RPC.fn_call("router", "/config", "lan_static_ipv6_set", subnet, prefix)
-        RPC.fn_call("router", "/config", "lan_ipv6_security_enable", enable_ipv6_security)
+        RPC.fn_call(
+            "router",
+            "/config",
+            "ip6_ra_unicastonly_enable",
+            ip6_ra_unicastonly_enable
+        )
+        RPC.fn_call(
+            "router",
+            "/config",
+            "lan_ipv6_security_enable",
+            enable_ipv6_security
+        )
         RPC.fn_call("router", "/config", "config_save")
 
         self.json_resp(False, {})

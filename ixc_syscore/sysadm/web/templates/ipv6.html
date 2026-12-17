@@ -23,6 +23,20 @@
         <div class="form-check">
             <label class="form-check-label">
                 <%
+                s="""<input class="form-check-input" name="ip6_ra_unicastonly_enable" value="1" type="checkbox" {}/>"""
+                if self.V["ip6_ra_unicastonly_enable"]:x=s.format("checked")
+                else:x=s.format("")
+                self.show(x)
+                %>
+                禁用定时RA组播
+            </label>
+            <p class="ixc-prompt">
+                开启之后路由器不会定时发送RA组播,但仍旧能响应客户端RS报文
+            </p>
+        </div>
+        <div class="form-check">
+            <label class="form-check-label">
+                <%
                 s="""<input class="form-check-input" name="enable_ipv6_security" value="1" type="checkbox" {}/>"""
                 if self.V["enable_ipv6_security"]:x=s.format("checked")
                 else:x=s.format("")

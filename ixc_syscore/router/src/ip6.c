@@ -23,6 +23,8 @@ static struct sysloop *ip6_sysloop=NULL;
 static time_t ip6_up_time=0;
 static int ip6_enable_no_system_dns_drop=0;
 static int ip6_is_initialized=0;
+// 是否开启IPv6单播RA,开启之后不会定期组播RA                     
+static int ip6_ra_unicastonly_on=0;
 
 static void ixc_ip6_sysloop_cb(struct sysloop *loop)
 {
@@ -40,7 +42,7 @@ static void ixc_ip6_sysloop_cb(struct sysloop *loop)
 
     if(!ixc_route_is_enabled_ipv6_pass()){
         ixc_icmpv6_send_rs();
-        if(netif->isset_ip6){
+        if(netif->isset_ip6 && !ip6_ra_unicastonly_on){
             ixc_icmpv6_send_ra(NULL,NULL);
         }
         ixc_icmpv6_prefix_timeout_check();
@@ -204,6 +206,7 @@ int ixc_ip6_init(void)
     ip6_up_time=time(NULL);
     ip6_enable_no_system_dns_drop=0;
     ip6_is_initialized=1;
+    ip6_ra_unicastonly_on=0;
 
     return 0;
 }
@@ -370,4 +373,9 @@ int ixc_ip6_send_to_peer_for_4in6(struct ixc_mbuf *m,unsigned char *peer_address
     ixc_ip6_handle_from_lan(m,header);
 
     return 0;
+}
+
+void ip6_ra_unicastonly_enable(int enable)
+{
+    ip6_ra_unicastonly_on=enable;
 }

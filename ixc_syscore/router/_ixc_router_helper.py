@@ -115,6 +115,8 @@ class rpc(object):
             "icmpv6_dns_unset": self.icmpv6_dns_unset,
             "icmpv6_wan_dnsserver_get": self.icmpv6_wan_dnsserver_get,
 
+            "ip6_ra_unicastonly_enable": self.ip6_ra_unicastonly_enable,
+
             "config_save": self.save
         }
 
@@ -148,6 +150,7 @@ class rpc(object):
             "IXC_FLAG_SRC_FILTER": router.IXC_FLAG_SRC_FILTER,
             "IXC_FLAG_ROUTE_FWD": router.IXC_FLAG_ROUTE_FWD,
             "IXC_FLAG_TRAFFIC_LOG": router.IXC_FLAG_TRAFFIC_LOG,
+            "IXC_FLAG_IEEE1905_1": router.IXC_FLAG_IEEE1905_1,
 
             "IXC_NETIF_LAN": router.IXC_NETIF_LAN,
             "IXC_NETIF_WAN": router.IXC_NETIF_WAN,
@@ -214,7 +217,12 @@ class rpc(object):
         else:
             fa = socket.AF_INET
         byte_ip = socket.inet_pton(fa, ipaddr)
-        set_ok = self.__helper.router.netif_set_ip(router.IXC_NETIF_LAN, byte_ip, prefix, is_ipv6)
+        set_ok = self.__helper.router.netif_set_ip(
+            router.IXC_NETIF_LAN,
+            byte_ip,
+            prefix,
+            is_ipv6
+        )
 
         return 0, (set_ok, "")
 
@@ -252,15 +260,26 @@ class rpc(object):
         else:
             fa = socket.AF_INET
         byte_ip = socket.inet_pton(fa, ipaddr)
-        set_ok = self.__helper.router.netif_set_ip(router.IXC_NETIF_WAN, byte_ip, prefix, is_ipv6)
+        set_ok = self.__helper.router.netif_set_ip(
+            router.IXC_NETIF_WAN,
+            byte_ip,
+            prefix,
+            is_ipv6
+        )
 
         return 0, (set_ok, "")
 
     def add_route(self, subnet: str, prefix: int, gw: str, is_ipv6=False):
-        if is_ipv6 and (not netutils.is_ipv6_address(subnet) or not netutils.is_ipv6_address(gw)):
+        if is_ipv6 and (
+                not netutils.is_ipv6_address(subnet) or not netutils.is_ipv6_address(
+            gw
+        )):
             return 0, (False, "Wrong subnet or gateway address format for IPv6")
 
-        if not is_ipv6 and (not netutils.is_ipv4_address(subnet) or not netutils.is_ipv4_address(gw)):
+        if not is_ipv6 and (
+                not netutils.is_ipv4_address(subnet) or not netutils.is_ipv4_address(
+            gw
+        )):
             return 0, (False, "Wrong subnet or gateway address format for IP")
 
         if prefix < 0:
@@ -498,7 +517,14 @@ class rpc(object):
 
         return 0, public["internet_type"]
 
-    def pppoe_set(self, username: str, passwd: str, heartbeat=False, host_uniq="", service_name=""):
+    def pppoe_set(
+            self,
+            username: str,
+            passwd: str,
+            heartbeat=False,
+            host_uniq="",
+            service_name=""
+    ):
         if not username or not passwd:
             return RPC.ERR_ARGS, "empty username or password"
         configs = self.__helper.wan_configs
@@ -532,7 +558,8 @@ class rpc(object):
             "pppoe", "dhcp", "static-ip",
         )
         if _type not in types:
-            return RPC.ERR_ARGS, "wrong internet type value,there is pppoe,dhcp or static-ip"
+            return RPC.ERR_ARGS, ("wrong internet type value,there is pppoe,dhcp or "
+                                  "static-ip")
 
         public = self.__helper.wan_configs["public"]
         public["internet_type"] = _type
@@ -540,7 +567,9 @@ class rpc(object):
         return 0, None
 
     def wan_addr_set(self, ip: str, mask: str, gw: str):
-        if not netutils.is_ipv4_address(ip) or not netutils.is_mask(mask) or not netutils.is_ipv4_address(gw):
+        if not netutils.is_ipv4_address(ip) or not netutils.is_mask(
+                mask
+        ) or not netutils.is_ipv4_address(gw):
             return RPC.ERR_ARGS, "wrong argument value format"
 
         prefix = netutils.mask_to_prefix(mask, is_ipv6=False)
@@ -631,7 +660,12 @@ class rpc(object):
 
         return 0, self.__helper.router.ip_rewrite_for_pass_enable(enable)
 
-    def ip_rewrite_for_pass_set(self, dest_addr: str, old_src_addr: str, new_src_addr: str):
+    def ip_rewrite_for_pass_set(
+            self,
+            dest_addr: str,
+            old_src_addr: str,
+            new_src_addr: str
+    ):
         if not netutils.is_ipv4_address(dest_addr):
             return RPC.ERR_ARGS, "wrong destination address value"
         if not netutils.is_ipv4_address(old_src_addr):
@@ -644,7 +678,11 @@ class rpc(object):
         configs["old_src_ip"] = old_src_addr
         configs["new_src_ip"] = new_src_addr
 
-        return 0, self.__helper.router.ip_rewrite_for_pass_set(dest_addr, old_src_addr, new_src_addr)
+        return 0, self.__helper.router.ip_rewrite_for_pass_set(
+            dest_addr,
+            old_src_addr,
+            new_src_addr
+        )
 
     def passdev_set(self, config: dict):
         self.__helper.passdev_set(config)
@@ -796,7 +834,12 @@ class rpc(object):
 
         rules.append((subnet, prefix,))
 
-        return 0, self.__helper.router.sec_net_add_dst(byte_hwaddr, byte_subnet, prefix, is_ipv6)
+        return 0, self.__helper.router.sec_net_add_dst(
+            byte_hwaddr,
+            byte_subnet,
+            prefix,
+            is_ipv6
+        )
 
     def sec_net_config_get(self):
         return 0, self.__helper.sec_net_configs
@@ -938,6 +981,14 @@ class rpc(object):
     def icmpv6_wan_dnsserver_get(self):
         return 0, self.__helper.router.icmpv6_wan_dnsserver_get()
 
+    def ip6_ra_unicastonly_enable(self, enable: bool):
+        if enable:
+            v = 1
+        else:
+            v = 0
+        self.__helper.router_configs["config"]["ip6_ra_unicastonly_enable"] = v
+        return 0, self.__helper.router.ip6_ra_unicastonly_enable(enable)
+
 
 class helper(object):
     __WAN_BR_NAME = None
@@ -1024,6 +1075,14 @@ class helper(object):
                 "host": "",
                 "port": 443,
             }
+        if "ip6_ra_unicastonly_enable" not in self.__router_configs:
+            self.__router_configs["ip6_ra_unicastonly_enable"] = 0
+        else:
+            try:
+                v = int(self.__router_configs["ip6_ra_unicastonly_enable"])
+            except:
+                v = 0
+            self.__router_configs["ip6_ra_unicastonly_enable"] = v
         if "rewrite_for_pass" not in self.__router_configs:
             self.__router_configs["rewrite_for_pass"] = {
                 "enable": 0,
@@ -1260,13 +1319,22 @@ class helper(object):
 
         # 禁用临时IPv6地址,注意需要在桥接创建前禁用,否则不生效
         subprocess.call("echo 0 > /proc/sys/net/ipv6/conf/all/use_tempaddr", shell=True)
-        subprocess.call("echo 0 > /proc/sys/net/ipv6/conf/default/use_tempaddr", shell=True)
+        subprocess.call(
+            "echo 0 > /proc/sys/net/ipv6/conf/default/use_tempaddr",
+            shell=True
+        )
 
         ifname = self.__LAN_NAME
-        self.__if_lan_fd, ifname = self.__router.netif_create(ifname, router.IXC_NETIF_LAN)
+        self.__if_lan_fd, ifname = self.__router.netif_create(
+            ifname,
+            router.IXC_NETIF_LAN
+        )
         self.__LAN_NAME = ifname
 
-        self.router.netif_set_hwaddr(router.IXC_NETIF_LAN, netutils.str_hwaddr_to_bytes(hwaddr))
+        self.router.netif_set_hwaddr(
+            router.IXC_NETIF_LAN,
+            netutils.str_hwaddr_to_bytes(hwaddr)
+        )
 
         if self.is_linux:
             _list = lan_phy_ifname.split(",")
@@ -1282,7 +1350,9 @@ class helper(object):
                 subprocess.call("ip link set %s promisc on" % devname, shell=True)
                 subprocess.call("ip link set %s up" % devname, shell=True)
         else:
-            self.__LAN_BR_NAME = self.freebsd_br_create([lan_phy_ifname, self.__LAN_NAME, ])
+            self.__LAN_BR_NAME = self.freebsd_br_create(
+                [lan_phy_ifname, self.__LAN_NAME, ]
+            )
 
             subprocess.call("ifconfig %s promisc" % lan_phy_ifname, shell=True)
             subprocess.call("ifconfig %s up" % lan_phy_ifname, shell=True)
@@ -1297,7 +1367,11 @@ class helper(object):
         self.router.netif_set_ip(router.IXC_NETIF_LAN, byte_ipaddr, prefix, False)
 
         if self.is_linux:
-            subprocess.call("ip -4 addr add %s/%s dev %s" % (manage_addr, prefix, self.__LAN_BR_NAME), shell=True)
+            subprocess.call(
+                "ip -4 addr add %s/%s dev %s" % (manage_addr, prefix,
+                                                 self.__LAN_BR_NAME),
+                shell=True
+            )
             subprocess.call("ip -4 route add default via %s" % lan_addr, shell=True)
 
         # IPv6
@@ -1309,8 +1383,10 @@ class helper(object):
         byte_ip6addr = socket.inet_pton(socket.AF_INET6, ip6_addr)
 
         if enable_static_ipv6:
-            self.router.netif_set_ip(router.IXC_NETIF_LAN, byte_ip6addr, int(v6_prefix),
-                                     True)
+            self.router.netif_set_ip(
+                router.IXC_NETIF_LAN, byte_ip6addr, int(v6_prefix),
+                True
+            )
             self.router.ip6_nat66_enable(True)
         self.router.route_ipv6_pass_enable(enable_ipv6_pass)
         self.router.ip6sec_enable(enable_ipv6_security)
@@ -1334,7 +1410,10 @@ class helper(object):
         if ifname not in osnet.get_if_net_devices(): return
 
         ifname2 = self.__PASS_NAME
-        self.__if_pass_fd, x = self.__router.netif_create(ifname2, router.IXC_NETIF_PASS)
+        self.__if_pass_fd, x = self.__router.netif_create(
+            ifname2,
+            router.IXC_NETIF_PASS
+        )
         if self.is_linux:
             self.__PASS_NAME = x
             ifname2 = self.__PASS_NAME
@@ -1395,8 +1474,14 @@ class helper(object):
         self.__pppoe = pppoe.pppoe(self)
         ifname = self.__WAN_NAME
 
-        self.__if_wan_fd, ifname = self.__router.netif_create(ifname, router.IXC_NETIF_WAN)
-        self.router.netif_set_hwaddr(router.IXC_NETIF_WAN, netutils.str_hwaddr_to_bytes(wan_ifhwaddr))
+        self.__if_wan_fd, ifname = self.__router.netif_create(
+            ifname,
+            router.IXC_NETIF_WAN
+        )
+        self.router.netif_set_hwaddr(
+            router.IXC_NETIF_WAN,
+            netutils.str_hwaddr_to_bytes(wan_ifhwaddr)
+        )
 
         ifname = self.__WAN_NAME
         self.linux_br_create(self.__WAN_BR_NAME, [wan_phy_ifname, ifname, ])
@@ -1416,9 +1501,13 @@ class helper(object):
 
         if ip4_mtu < 576:
             ip4_mtu = 1500
-            logging.print_error("Wrong IPv4 MTU value,will be set to default value 1500")
+            logging.print_error(
+                "Wrong IPv4 MTU value,will be set to default value 1500"
+            )
         if ip6_mtu < 1280:
-            logging.print_error("Wrong IPv6 MTU value,will be set to default value 1280")
+            logging.print_error(
+                "Wrong IPv6 MTU value,will be set to default value 1280"
+            )
             ip6_mtu = 1280
 
         if internet_type == "pppoe":
@@ -1435,7 +1524,10 @@ class helper(object):
             if ip6_mtu >= 1288: ip6_mtu -= 8
 
             host_uniq = wan_pppoe.get("host_uniq", "")
-            host_uniq_bytes = self.hex2bytes(host_uniq, "wrong host uniq value format for pppoe")
+            host_uniq_bytes = self.hex2bytes(
+                host_uniq,
+                "wrong host uniq value format for pppoe"
+            )
 
             self.router.pppoe_set_host_uniq(host_uniq_bytes)
 
@@ -1534,6 +1626,10 @@ class helper(object):
         self.__router.route_tcp_mss_set(ip4_tcp_mss, False)
         self.__router.route_tcp_mss_set(ip6_tcp_mss, True)
 
+        # 设置RA
+        enable=bool(int(conf['ip6_ra_unicastonly_enable']))
+        self.__router.ip6_ra_unicastonly_enable(enable)
+
         passthrough = self.__router_configs["passthrough"]
         for hwaddr, enable_with_comment in passthrough.items():
             p = enable_with_comment.find("|")
@@ -1559,8 +1655,10 @@ class helper(object):
 
         if enable:
             self.router.ip_rewrite_for_pass_enable(True)
-            self.router.ip_rewrite_for_pass_set(rewrite_configs["dest_ip"], rewrite_configs["old_src_ip"],
-                                                rewrite_configs["new_src_ip"])
+            self.router.ip_rewrite_for_pass_set(
+                rewrite_configs["dest_ip"], rewrite_configs["old_src_ip"],
+                rewrite_configs["new_src_ip"]
+            )
             ''''''
         return
 
@@ -1607,7 +1705,10 @@ class helper(object):
         self.__is_linux = sys.platform.startswith("linux")
         self.__rpc_instance = rpc(self)
 
-        if not debug: self.__router.clog_set("/tmp/ixcsys/router/stdout.log", "/tmp/ixcsys/router/stderr.log")
+        if not debug: self.__router.clog_set(
+            "/tmp/ixcsys/router/stdout.log",
+            "/tmp/ixcsys/router/stderr.log"
+        )
 
         # FreeBSD if_tap.ko
         if not self.is_linux:
@@ -1620,7 +1721,11 @@ class helper(object):
     def stop_apport_for_coredump(self):
         """停用apport,此功能和coredump冲突
         """
-        r = subprocess.run("systemctl  | grep apport | grep service | wc -l", capture_output=True, shell=True)
+        r = subprocess.run(
+            "systemctl  | grep apport | grep service | wc -l",
+            capture_output=True,
+            shell=True
+        )
         s = r.stdout.decode()
 
         try:

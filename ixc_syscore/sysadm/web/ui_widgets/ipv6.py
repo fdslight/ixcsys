@@ -12,10 +12,17 @@ class widget(ui_widget.widget):
         ip6_addr = if_config["ip6_addr"]
         enable_ipv6_security = if_config["enable_ipv6_security"]
 
+        r_configs = RPC.fn_call("router", "/config", "router_config_get")
+
+        ip6_ra_unicastonly_enable = bool(
+            int(r_configs["config"]["ip6_ra_unicastonly_enable"])
+        )
+
         configs = {
             "enable_static_ipv6": enable_static_ipv6,
             "enable_ipv6_pass": enable_ipv6_pass,
             "enable_ipv6_security": bool(int(enable_ipv6_security)),
+            "ip6_ra_unicastonly_enable": ip6_ra_unicastonly_enable,
             "ip6_addr": ip6_addr
         }
 
