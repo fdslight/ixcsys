@@ -1075,14 +1075,14 @@ class helper(object):
                 "host": "",
                 "port": 443,
             }
-        if "ip6_ra_unicastonly_enable" not in self.__router_configs:
-            self.__router_configs["ip6_ra_unicastonly_enable"] = 0
+        if "ip6_ra_unicastonly_enable" not in dic:
+            dic["ip6_ra_unicastonly_enable"] = 0
         else:
             try:
-                v = int(self.__router_configs["ip6_ra_unicastonly_enable"])
+                v = int(dic["ip6_ra_unicastonly_enable"])
             except:
                 v = 0
-            self.__router_configs["ip6_ra_unicastonly_enable"] = v
+            dic["ip6_ra_unicastonly_enable"] = v
         if "rewrite_for_pass" not in self.__router_configs:
             self.__router_configs["rewrite_for_pass"] = {
                 "enable": 0,
