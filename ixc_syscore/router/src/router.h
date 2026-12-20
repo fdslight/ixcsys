@@ -22,6 +22,8 @@
 
 #include<sys/types.h>
 
+time_t EXT_NOWTIME(void);
+
 /// 发送PPPoE数据包到Python
 int ixc_router_pppoe_session_send(unsigned short protocol,unsigned short length,void *data);
 /// 通知函数

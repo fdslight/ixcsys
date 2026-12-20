@@ -28,7 +28,7 @@ static int ip6_ra_unicastonly_on=0;
 
 static void ixc_ip6_sysloop_cb(struct sysloop *loop)
 {
-    time_t now_time=time(NULL);
+    time_t now_time=EXT_NOWTIME();
     struct ixc_netif *netif=ixc_netif_get(IXC_NETIF_LAN);
 
     if(now_time-ip6_up_time<60) return;
@@ -38,7 +38,7 @@ static void ixc_ip6_sysloop_cb(struct sysloop *loop)
         ixc_icmpv6_send_rs();
     }**/
 
-    ip6_up_time=time(NULL);
+    ip6_up_time=EXT_NOWTIME();
 
     if(!ixc_route_is_enabled_ipv6_pass()){
         ixc_icmpv6_send_rs();
@@ -203,7 +203,7 @@ int ixc_ip6_init(void)
         STDERR("cannot add to sysloop\r\n");
         return -1;
     }
-    ip6_up_time=time(NULL);
+    ip6_up_time=EXT_NOWTIME();
     ip6_enable_no_system_dns_drop=0;
     ip6_is_initialized=1;
     ip6_ra_unicastonly_on=0;

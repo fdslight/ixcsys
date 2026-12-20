@@ -34,7 +34,7 @@ static void ixc_ip6sec_timeout_cb(void *data)
 {
     struct ixc_ip6sec_info *sec_info=data;
     struct time_data *tdata;
-    time_t now=time(NULL);
+    time_t now=EXT_NOWTIME();
     time_t x=now-sec_info->up_time;
 
     if(x>IXC_IP6SEC_TIMEOUT){
@@ -92,7 +92,7 @@ static int ixc_ip6sec_add(const char key[],int is_tmp)
     }
 
     memcpy(sec_info->key,key,IXC_IP6SEC_KEYSIZE);
-    sec_info->up_time=time(NULL);
+    sec_info->up_time=EXT_NOWTIME();
 
     return 0;
 }
@@ -182,7 +182,7 @@ int ixc_ip6sec_check_ok(struct ixc_mbuf *m)
         sec_info=map_find(ip6sec.m,key,&is_found);
     }
 
-    sec_info->up_time=time(NULL);
+    sec_info->up_time=EXT_NOWTIME();
     //DBG_FLAGS;
     return 1;
 }

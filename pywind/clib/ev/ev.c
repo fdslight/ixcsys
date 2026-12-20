@@ -72,6 +72,7 @@ int ev_set_init(struct ev_set *ev_set,int force_select)
 	ev_set->m=m;
 	ev_set->wait_timeout=10;
 	ev_set->is_select=force_select;
+	ev_set->cur_time=time(NULL);
 
 	return rs;
 }
@@ -206,8 +207,8 @@ int ev_timeout_set(struct ev_set *ev_set,struct ev *ev,time_t timeout)
 	}
 
 	ev->tdata=tdata;
-	ev->up_time=time(NULL);
-	
+	ev->up_time=ev_set->cur_time;
+
 	return 0;
 }
 

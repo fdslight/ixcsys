@@ -489,7 +489,7 @@ static struct ixc_mbuf *ixc_nat_do(struct ixc_mbuf *m,int is_src)
         rewrite_ip_addr(iphdr,netif->ipaddr,is_src);
         csum=csum_calc_incre(*id_ptr,session->wan_id,*csum_ptr);
         *id_ptr=session->wan_id;
-        session->up_time=time(NULL);
+        session->up_time=EXT_NOWTIME();
         if(6==iphdr->protocol){
             if(!tcp_is_syn) session->min_timeout_flags=0;
         }
@@ -550,7 +550,7 @@ static void ixc_nat_timeout_cb(void *data)
 {
     struct ixc_nat_session *session=data;
     struct time_data *tdata=NULL;
-    time_t now_time=time(NULL);
+    time_t now_time=EXT_NOWTIME();
     int timeout=session->min_timeout_flags?IXC_NAT_MIN_TIMEOUT:IXC_NAT_TIMEOUT;
 
     //DBG_FLAGS;

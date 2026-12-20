@@ -101,6 +101,7 @@ struct ev_set{
 	void *data;
 
 	time_t wait_timeout;
+	time_t cur_time;
 	int is_select;
 	// 最大空的EV数目
 	int empty_ev_max;

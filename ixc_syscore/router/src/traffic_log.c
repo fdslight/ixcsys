@@ -154,7 +154,7 @@ void ixc_traffic_log_statistics(struct ixc_ether_header *header,int size,int tra
             return;
         }
         bzero(log,sizeof(struct ixc_traffic_log));
-        log->up_time=time(NULL);
+        log->up_time=EXT_NOWTIME();
 
         tdata=time_wheel_add(&traffic_log_time_wheel,log,IXC_IO_WAIT_TIMEOUT);
         if(NULL==tdata){

@@ -1,5 +1,6 @@
 #include<sys/event.h>
 #include<unistd.h>
+#include<time.h>
 
 #include "ev.h"
 #include "ev_ext.h"
@@ -137,6 +138,9 @@ static int ev_kqueue_ioloop(struct ev_set *ev_set)
     timespec.tv_sec=ev_set->wait_timeout;
     timespec.tv_nsec=0;
     rs=kevent(ev_kqueue,ev_kqueue_changelist,ev_kqueue_change_count,ev_kqueue_evlist,EV_EV_MAX,&timespec);
+
+    // 更新ev时间,事件可能需要时间,因此在事件处理前更新时间
+    ev_set->cur_time=time(NULL);
 
     ev_kqueue_handle_events(ev_set,ev_kqueue_evlist,rs);
 

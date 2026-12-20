@@ -299,7 +299,7 @@ static void ixc_route_cache_add(unsigned char *address,int is_ipv6,struct ixc_ro
 
     DBG("add to route cache\r\n");
     cache->tdata=tdata;
-    cache->up_time=time(NULL);
+    cache->up_time=EXT_NOWTIME();
 
 	r_info->cached_refcnt+=1;
 }
@@ -334,7 +334,7 @@ static void ixc_route_sysloop_fn(struct sysloop *loop)
 
 static void ixc_route_cache_timeout(void *data)
 {
-    time_t now=time(NULL);
+    time_t now=EXT_NOWTIME();
     struct ixc_route_cache *cache=data;
     struct map *m=cache->is_ipv6?route.ip6_rt_cache:route.ip_rt_cache;
     struct time_data *tdata;

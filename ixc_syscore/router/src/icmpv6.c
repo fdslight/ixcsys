@@ -347,7 +347,7 @@ static void ixc_icmpv6_handle_ra(struct ixc_mbuf *m,struct netutil_ip6hdr *iphdr
     // 开启了nat66那么更新nat地址
     if(ixc_nat66_is_enabled()){
         ixc_router_syslog("ICMPv6 PD OK");
-        icmpv6_prefix_up_time=time(NULL);
+        icmpv6_prefix_up_time=EXT_NOWTIME();
         icmpv6_prefix_exists=1;
         ixc_nat66_set_wan_prefix(if_lan->ip6addr,opt_prefix->prefix,opt_prefix->prefix_len);
         ixc_mbuf_put(m);
@@ -369,7 +369,7 @@ static void ixc_icmpv6_handle_ra(struct ixc_mbuf *m,struct netutil_ip6hdr *iphdr
     if_lan->v6_prefix_valid_lifetime=ntohl(opt_prefix->valid_lifetime);
     if_lan->v6_prefix_preferred_lifetime=ntohl(opt_prefix->preferred_lifetime);
 
-    icmpv6_prefix_up_time=time(NULL);
+    icmpv6_prefix_up_time=EXT_NOWTIME();
     icmpv6_prefix_exists=1;
     
     IXC_PRINT_IP6("IPv6 RA Prefix Address is ",opt_prefix->prefix);
@@ -517,7 +517,7 @@ static void ixc_icmpv6_handle_na(struct ixc_mbuf *m,struct netutil_ip6hdr *iphdr
         if(memcmp(r->hwaddr,opt->hwaddr,6)) memcpy(r->hwaddr,opt->hwaddr,6);
         
         ixc_mbuf_put(m);
-        r->up_time=time(NULL);
+        r->up_time=EXT_NOWTIME();
         r->is_changed=0;
         return;
     }
@@ -539,7 +539,7 @@ int ixc_icmpv6_init(void)
     bzero(icmpv6_wan_dnsserver_b,16);
 
     icmpv6_isset_dns=0;
-    icmpv6_prefix_up_time=time(NULL);
+    icmpv6_prefix_up_time=EXT_NOWTIME();
     icmpv6_prefix_exists=0;
 
     return 0;
@@ -684,7 +684,7 @@ int ixc_icmpv6_send_ra(unsigned char *hwaddr,unsigned char *ipaddr)
 void ixc_icmpv6_prefix_timeout_check()
 {
     unsigned char unspec_addr[]=IXC_IP6ADDR_UNSPEC;
-    time_t now=time(NULL);
+    time_t now=EXT_NOWTIME();
     
     // 透传不需要检查
     if(ixc_route_is_enabled_ipv6_pass()) return;

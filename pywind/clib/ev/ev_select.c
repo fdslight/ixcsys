@@ -1,6 +1,7 @@
 #include<sys/select.h>
 #include<errno.h>
 #include<string.h>
+#include<time.h>
 
 #include "ev.h"
 #include "ev_select.h"
@@ -84,6 +85,9 @@ static int ev_select_ioloop(struct ev_set *ev_set)
 	timeval.tv_usec=0;
 
 	rs=select(ev_select.fd_max+1,&ev_select_rset,&ev_select_wset,NULL,&timeval);
+
+	// 更新ev时间,事件可能需要时间,因此在事件处理前更新时间
+	ev_set->cur_time=time(NULL);
 	
 	if(rs<0){
 		switch(errno){

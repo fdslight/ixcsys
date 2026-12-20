@@ -46,7 +46,7 @@ static void ixc_addr_map_timeout_cb(void *data)
 {
     struct ixc_addr_map_record *r=data;
     struct time_data *tdata=r->tdata;
-    time_t now_time=time(NULL);
+    time_t now_time=EXT_NOWTIME();
 
     //DBG_FLAGS;
 
@@ -182,7 +182,7 @@ int ixc_addr_map_add(struct ixc_netif *netif,unsigned char *ip,unsigned char *hw
     r->is_ipv6=is_ipv6;
 
     memcpy(r->hwaddr,hwaddr,6);
-    r->up_time=time(NULL);
+    r->up_time=EXT_NOWTIME();
 
     return 0;
 }
@@ -245,7 +245,7 @@ static void ixc_addr_map_handle_for_ipv6(struct ixc_mbuf *m)
     memcpy(m->dst_hwaddr,r->hwaddr,6);
     memcpy(m->src_hwaddr,netif->hwaddr,6);
 
-    r->up_time=time(NULL);
+    r->up_time=EXT_NOWTIME();
 
     // 检查是否有源地址记录
     if(ixc_nat66_is_enabled() && IXC_MBUF_FROM_LAN==m->from){
@@ -255,7 +255,7 @@ static void ixc_addr_map_handle_for_ipv6(struct ixc_mbuf *m)
             r=ixc_addr_map_get(header->src_addr,1);
         }
         if(NULL!=r){
-            r->up_time=time(NULL);
+            r->up_time=EXT_NOWTIME();
         }
     }
 
@@ -289,7 +289,7 @@ void ixc_addr_map_handle_for_ip(struct ixc_mbuf *m,unsigned char *src_addr)
 
     memcpy(m->src_hwaddr,netif->hwaddr,6);
     memcpy(m->dst_hwaddr,r->hwaddr,6);
-    r->up_time=time(NULL);
+    r->up_time=EXT_NOWTIME();
 
     ixc_ether_send(m,1);
 }

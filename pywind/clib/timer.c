@@ -5,6 +5,10 @@
 #include "timer.h"
 #include "debug.h"
 
+#ifdef EXT_TIME
+extern time_t EXT_NOWTIME(void);
+#endif
+
 /// 从预先分配的内存池中获取time_data
 static struct time_data *time_data_get(struct time_wheel *time_wheel)
 {
@@ -196,7 +200,11 @@ struct time_data *time_wheel_add(struct time_wheel *time_wheel,void *data,time_t
 void time_wheel_handle(struct time_wheel *time_wheel)
 {
     int tick_n;
+#ifdef EXT_TIME
+    time_t now=EXT_NOWTIME();
+#else
     time_t now=time(NULL);
+#endif
     time_t v=now-time_wheel->old_time;
     struct time_tick *tick=time_wheel->cur_tick,*old_tick;
 

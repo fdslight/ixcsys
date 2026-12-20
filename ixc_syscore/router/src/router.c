@@ -1497,7 +1497,7 @@ void ixc_router_syslog2(const char *message,...)
 void ixc_router_report_wrong_ippkt(unsigned char *src_hwaddr,unsigned char *dst_hwaddr,const char *message)
 {
     char buf[2048];
-    time_t now=time(NULL);
+    time_t now=EXT_NOWTIME();
 
     // 禁止频繁告警刷日志
     if(now-ippkt_wrong_report_time_up<60) return;
@@ -1773,7 +1773,7 @@ static int ixc_start_python(void)
 
 static void ixc_myloop(void)
 {
-    time_t now=time(NULL);
+    time_t now=EXT_NOWTIME();
     
     sysloop_do();
 
@@ -1800,8 +1800,6 @@ static void ixc_start(int debug)
 
     ixc_init_coredump();
 
-    loop_time_up=time(NULL);
-
     // 开启了coredump没必要捕获段错误
     //signal(SIGSEGV,ixc_signal_handle);
     signal(SIGINT,ixc_signal_handle);
@@ -1821,6 +1819,8 @@ static void ixc_start(int debug)
        exit(EXIT_SUCCESS);
     }
 
+    // ev对象初始化必须在其他需要使用时间函数的前面
+    // 时间保存在ev对象中,不使用time函数,提升性能
     rs=ev_set_init(&ixc_ev_set,0);
     if(rs<0){
         STDERR("cannot init event\r\n");
@@ -1970,6 +1970,8 @@ static void ixc_start(int debug)
     }
 
     if(!debug) pfile_write(pid_path,getpid());
+    // 这里需要放在最后面,因为EXT_NOWTIME()要从ev对象中获取,需要在初始化ev对象后调用
+    loop_time_up=EXT_NOWTIME();
     
     ev_loop(&ixc_ev_set);
 }
@@ -1982,6 +1984,11 @@ static void ixc_stop(void)
     if(!access(pid_path,F_OK)) remove(pid_path);
 
     kill(pid,SIGINT);
+}
+
+time_t EXT_NOWTIME(void)
+{
+    return ixc_ev_set.cur_time;
 }
 
 int main(int argc,char *argv[])

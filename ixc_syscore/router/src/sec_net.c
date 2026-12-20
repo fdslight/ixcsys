@@ -57,7 +57,7 @@ static void __ixc_sec_net_cache_timeout(void *data)
     struct ixc_sec_net_src_rule *src_rule=cache->src_rule;
     struct time_data *tdata=NULL;
 
-    time_t now=time(NULL);
+    time_t now=EXT_NOWTIME();
 
     if(now-cache->up_time>=IXC_SEC_NET_CACHE_TIMEOUT){
         if(cache->is_ipv6) map_del(src_rule->ip6_cache,(char *)cache->address,__ixc_sec_net_cache_del);
@@ -151,7 +151,7 @@ static int ixc_sec_net_add_to_cache(struct ixc_mbuf *m,struct ixc_sec_net_src_ru
     memcpy(cache->address,addr,size);
 
     cache->action=action;
-    cache->up_time=time(NULL);
+    cache->up_time=EXT_NOWTIME();
     cache->is_ipv6=m->is_ipv6;
     cache->src_rule=src_rule;
 
@@ -190,7 +190,7 @@ static void ixc_sec_net_handle_rule(struct ixc_mbuf *m,struct ixc_sec_net_src_ru
     // 首先查找缓存是否存在
     cache=map_find(mm,(char *)addr,&is_found);
     if(NULL!=cache){
-        cache->up_time=time(NULL);
+        cache->up_time=EXT_NOWTIME();
         if(IXC_SEC_NET_ACT_DROP==cache->action){
             ixc_mbuf_put(m);
         }else{

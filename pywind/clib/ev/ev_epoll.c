@@ -1,7 +1,7 @@
 #include<unistd.h>
 
 #include<sys/epoll.h>
-#include<errno.h>
+#include<time.h>
 
 #include "ev.h"
 #include "ev_ext.h"
@@ -87,6 +87,9 @@ static int ev_epoll_ioloop(struct ev_set *ev_set)
 {
     // 注意epoll的超时事件为毫秒,换算成秒要乘以1000
     int nfds=epoll_wait(ev_epoll_fileno,ev_epoll_events,EV_EV_MAX,ev_set->wait_timeout*1000);
+
+    // 更新ev时间,事件可能需要时间,因此在事件处理前更新时间
+    ev_set->cur_time=time(NULL);
     
     ev_epoll_handle_events(ev_set,nfds);
 

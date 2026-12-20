@@ -259,8 +259,7 @@ static int rpc_session_parse_rpc_req(struct ev *ev,struct rpc_session *session)
 
 	session->sent_buf_end=res_size+16;
 	ev_modify(rpc.ev_set,ev,EV_WRITABLE,EV_CTL_ADD);
-	ev->up_time=time(NULL);
-
+	ev->up_time=rpc.ev_set->cur_time;
 	return 0;
 }
 
@@ -328,7 +327,7 @@ static int rpc_session_writable_fn(struct ev *ev)
 
 static int rpc_session_timeout_fn(struct ev *ev)
 {
-	time_t now=time(NULL);
+	time_t now=rpc.ev_set->cur_time;
 	
 	if(now-ev->up_time<10){
 		ev_timeout_set(rpc.ev_set,ev,10);

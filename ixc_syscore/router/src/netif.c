@@ -56,7 +56,7 @@ static void ixc_netif_calc_speed(struct ixc_netif *netif)
     unsigned long long v,speed;
 
     // 获取现在的时间
-    n_sec=time(NULL);
+    n_sec=EXT_NOWTIME();
 
     old_sec=netif->sec_time;
 
@@ -178,7 +178,7 @@ int ixc_netif_create(const char *devname,char res_devname[],int if_idx)
     bzero(netif->ipaddr,4);
     bzero(netif->ip6addr,16);
 
-    netif->sec_time=time(NULL);
+    netif->sec_time=EXT_NOWTIME();
     netif->sent_buf_count=0;
 
     return fd;

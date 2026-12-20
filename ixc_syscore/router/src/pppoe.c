@@ -116,7 +116,7 @@ static void ixc_pppoe_discovery_loop(void)
 
 static void ixc_pppoe_sysloop_cb(struct sysloop *lp)
 {
-    time_t now=time(NULL);
+    time_t now=EXT_NOWTIME();
     if(!pppoe.enable) return;
     // 检查最近更新时间
     if(now-pppoe.up_time<10 && !pppoe.discovery_ok) return;
@@ -208,7 +208,7 @@ static void ixc_pppoe_send_discovery(void)
     m->tail=m->begin+offset;
     m->end=m->tail;
 
-    pppoe.up_time=time(NULL);
+    pppoe.up_time=EXT_NOWTIME();
 
     ixc_ether_send(m,1);
 }
@@ -249,7 +249,7 @@ void ixc_pppoe_start(void)
 
     pppoe.is_started=1;
     // 发送PPPoE的会话报文
-    pppoe.up_time=time(NULL);
+    pppoe.up_time=EXT_NOWTIME();
 }
 
 /// 
@@ -292,7 +292,7 @@ static void ixc_pppoe_send_discovery_padr(void)
 
     struct ixc_mbuf *m=ixc_mbuf_get();
 
-    pppoe.up_time=time(NULL);
+    pppoe.up_time=EXT_NOWTIME();
 
     if(NULL==m){
         STDERR("cannot get mbuf\r\n");
@@ -832,7 +832,7 @@ void ixc_pppoe_reset()
     }
 
     // 这里需要更新时间,否则会导致超时不发送请求包
-    pppoe.up_time=time(NULL);
+    pppoe.up_time=EXT_NOWTIME();
     pppoe.discovery_ok=0;
     pppoe.is_selected_server=0;
     pppoe.cur_discovery_stage=0;

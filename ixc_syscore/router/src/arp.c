@@ -97,7 +97,7 @@ static void ixc_arp_handle_response(struct ixc_mbuf *mbuf,struct ixc_arp *arp)
     }
 
     memcpy(r->hwaddr,arp->src_hwaddr,6);
-    r->up_time=time(NULL);
+    r->up_time=EXT_NOWTIME();
     r->is_changed=0;
 
     ixc_mbuf_put(mbuf);
